@@ -24,16 +24,16 @@ test("a visitor can vote, see the results and judge a pair", async ({ page }) =>
   // --- Ballot ---------------------------------------------------------------
   await page.getByRole("button", { name: "Rank Green" }).click();
   await page.getByRole("button", { name: "Rank Blue" }).click();
-  await page.getByRole("button", { name: "Cast ballot" }).click();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  await page.getByRole("button", { name: /^Cast ballot/ }).click();
+  await expect(page.getByText("Your ballot is in")).toBeVisible();
 
   // Remembered by the session cookie across a fresh server render.
   await page.reload();
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  await expect(page.getByText("Your ballot is in")).toBeVisible();
 
   // --- Results --------------------------------------------------------------
-  await page.getByRole("button", { name: "See the results" }).click();
-  await expect(page.getByText("Final order")).toBeVisible();
+  await page.getByRole("button", { name: "See results" }).click();
+  await expect(page.getByText("Overall ranking")).toBeVisible();
   await expect(page.getByText("Live", { exact: true })).toBeVisible();
 
   // --- Head to head ---------------------------------------------------------

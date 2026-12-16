@@ -29,8 +29,9 @@ pub struct RunoffResult {
     pub ballots: u32,
     pub rounds: Vec<Round>,
     pub winner: Option<String>,
-    /// Every color that got a vote at any point, winner first, then in
-    /// reverse order of elimination: the runoff's own full ranking.
+    /// The overall ranking: the winner, then the winner of a runoff without
+    /// them, and so on, until no ballot ranks anything left. Colors nobody
+    /// ranked are left off.
     pub order: Vec<String>,
 }
 
@@ -44,10 +45,45 @@ pub struct RunoffResult {
 ///   they have fewer votes than the next color up: no transfer among them
 ///   could save any of them, and it keeps a 70-color poll from taking 69
 ///   rounds. That includes every color with no votes at all.
-/// - A tie for last is broken by the earlier rounds' tallies, then by first
-///   preferences overall, then by catalog order (later goes first), so the
-///   same ballots always give the same count.
+/// - A tie for last is broken by the earlier rounds' tallies, latest first,
+///   then by catalog order (later goes first), so the same ballots always
+///   give the same count.
+///
+/// Places after first come from re-running the count without the colors
+/// already placed, so second place is the color the voters would have
+/// elected had the winner not been running. (Reading places off the order of
+/// elimination instead would rank every color a first-round majority never
+/// needed to eliminate in catalog order.)
 pub fn instant_runoff(candidates: &[&str], ballots: &[Vec<String>]) -> RunoffResult {
+    if ballots.is_empty() {
+        return RunoffResult::default();
+    }
+    let (rounds, winner) = count(candidates, ballots);
+
+    let mut order: Vec<String> = Vec::new();
+    let mut remaining: Vec<&str> = candidates.to_vec();
+    let mut next = winner.clone();
+    while let Some(placed) = next {
+        remaining.retain(|slug| *slug != placed);
+        order.push(placed);
+        next = if remaining.is_empty() {
+            None
+        } else {
+            count(&remaining, ballots).1
+        };
+    }
+
+    RunoffResult {
+        ballots: ballots.len() as u32,
+        rounds,
+        winner,
+        order,
+    }
+}
+
+/// One instant-runoff count: its rounds and its winner, `None` once no
+/// ballot ranks any of `candidates`.
+fn count(candidates: &[&str], ballots: &[Vec<String>]) -> (Vec<Round>, Option<String>) {
     let mut continuing: Vec<&str> = candidates.to_vec();
     let position: HashMap<&str, usize> = candidates
         .iter()
@@ -55,11 +91,6 @@ pub fn instant_runoff(candidates: &[&str], ballots: &[Vec<String>]) -> RunoffRes
         .map(|(at, slug)| (*slug, at))
         .collect();
     let mut rounds: Vec<Round> = Vec::new();
-    let mut knocked_out: Vec<String> = Vec::new();
-
-    if ballots.is_empty() {
-        return RunoffResult::default();
-    }
 
     let winner = loop {
         let mut counts: HashMap<&str, u32> = continuing.iter().map(|slug| (*slug, 0)).collect();
@@ -139,26 +170,10 @@ pub fn instant_runoff(candidates: &[&str], ballots: &[Vec<String>]) -> RunoffRes
         rounds.push(Round {
             tallies,
             exhausted,
-            eliminated: out.clone(),
+            eliminated: out,
         });
-        knocked_out.extend(out.into_iter().rev());
     };
-
-    let mut order: Vec<String> = Vec::new();
-    if let Some(last) = rounds.last() {
-        order.extend(last.tallies.iter().map(|(slug, _)| slug.clone()));
-    }
-    order.extend(knocked_out.into_iter().rev());
-    // Colors nobody ever ranked tell you nothing; leave them off.
-    let mentioned = |slug: &String| ballots.iter().any(|b| b.contains(slug));
-    order.retain(mentioned);
-
-    RunoffResult {
-        ballots: ballots.len() as u32,
-        rounds,
-        winner,
-        order,
-    }
+    (rounds, winner)
 }
 
 /// One color's head-to-head record.
@@ -294,6 +309,29 @@ mod tests {
         assert_eq!(result.rounds[0].eliminated, ["green"]);
         assert_eq!(result.rounds[1].exhausted, 2);
         assert_eq!(result.winner.as_deref(), Some("red"));
+    }
+
+    #[test]
+    fn places_after_first_follow_the_voters_not_the_catalog() {
+        // One ballot wins outright in round one; its later choices must
+        // still come out in its own order.
+        let result = instant_runoff(
+            &["red", "orange", "yellow", "green", "blue"],
+            &[ballot(&["blue", "yellow", "red"])],
+        );
+        assert_eq!(result.rounds.len(), 1);
+        assert_eq!(result.order, ["blue", "yellow", "red"]);
+    }
+
+    #[test]
+    fn second_place_is_the_runoff_without_the_winner() {
+        // Red wins, but without red its voters' second choice (green)
+        // beats blue.
+        let mut ballots = many(5, &["red", "green"]);
+        ballots.extend(many(3, &["blue"]));
+        ballots.extend(many(1, &["green"]));
+        let result = instant_runoff(&["red", "green", "blue"], &ballots);
+        assert_eq!(result.order, ["red", "green", "blue"]);
     }
 
     #[test]

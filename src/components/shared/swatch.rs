@@ -17,3 +17,16 @@ pub fn ColorDot(slug: String, #[props(default = 28)] size: u32) -> Element {
         }
     }
 }
+
+/// A place in a ranking, in a fixed-width column so 1 and 11 line up and
+/// the number never crowds the swatch beside it.
+#[component]
+pub fn RankNumber(rank: usize) -> Element {
+    rsx! {
+        span {
+            class: "inline-block w-6 shrink-0 text-right font-semibold tabular-nums",
+            style: "color: var(--g3-color-text-secondary);",
+            "{rank}"
+        }
+    }
+}

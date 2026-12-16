@@ -65,8 +65,7 @@ fn Appearance() -> Element {
                 },
                 Stack {
                     Text { tone: TextTone::Secondary,
-                        "iOS and Material are Ionic's two modes. Switching restyles every component "
-                        "and changes how the next screen animates in. Auto follows the device."
+                        "How the app looks and moves. Auto matches your device."
                     }
                     SegmentGroup {
                         value: app_state.appearance,

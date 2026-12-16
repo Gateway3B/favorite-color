@@ -1,12 +1,14 @@
-use crate::{app::Route, colors::Poll};
+use crate::{app::Route, colors::Poll, components::ensure_session, state::AppState};
 use dioxus::prelude::*;
-use dioxus_icons::lucide::{ChartColumn, Settings as SettingsIcon, Swords, Vote as VoteIcon};
+use dioxus_icons::lucide::{
+    ChartColumn, ServerOff, Settings as SettingsIcon, Swords, Vote as VoteIcon,
+};
 use g3_route_transitions::{
     RouteTransitionBaseRegion, RouteTransitionPageRegion, animated_navigate,
 };
 use g3_ui::{
-    AdaptiveNav, AdaptiveNavCompact, Content, ContentWidth, Header, NavItem, NavItemGroup,
-    SegmentButton, SegmentGroup, TabLayout,
+    AdaptiveNav, AdaptiveNavCompact, Button, Color, Content, ContentWidth, EmptyState, Header,
+    NavItem, NavItemGroup, SegmentButton, SegmentGroup, Spinner, TabLayout,
 };
 
 /// The tab shell (`#[layout(AppShell)]`): a header with the tab's title and
@@ -15,6 +17,19 @@ use g3_ui::{
 #[component]
 pub fn AppShell() -> Element {
     let route: Route = use_route();
+    let app_state = use_context::<AppState>();
+    // The poll pages are public so links keep their path; a first visit
+    // gets its guest session here before any screen reads anything.
+    let mut session = use_resource(move || async move {
+        if app_state.user.peek().is_some() {
+            return Ok(());
+        }
+        ensure_session(app_state).await
+    });
+    // A known user (from the server's render) shows the page at once, the
+    // same on the server and in the hydrating client.
+    let ready = app_state.user.read().is_some() || matches!(*session.read(), Some(Ok(())));
+    let unreachable = matches!(*session.read(), Some(Err(_)));
 
     let title = match &route {
         Route::Vote { .. } => "Favorite Color",
@@ -44,7 +59,19 @@ pub fn AppShell() -> Element {
                 Header { title, toolbar }
                 RouteTransitionBaseRegion { class: "app-route-body",
                     Content { width: ContentWidth::Readable,
-                        Outlet::<Route> {}
+                        if ready {
+                            Outlet::<Route> {}
+                        } else if unreachable {
+                            EmptyState {
+                                title: "Can't reach the server",
+                                color: Color::Danger,
+                                icon: rsx! { ServerOff { size: 40 } },
+                                action: rsx! { Button { onclick: move |_| session.restart(), "Try again" } },
+                                "Check your connection and try again."
+                            }
+                        } else {
+                            Spinner { center: true, label: "Getting your ballot" }
+                        }
                     }
                 }
             }

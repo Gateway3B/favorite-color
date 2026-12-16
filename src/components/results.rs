@@ -1,7 +1,7 @@
 use crate::{
     app::Route,
     colors::{Poll, color_name, swatch},
-    components::shared::{ColorDot, LoadFailed},
+    components::shared::{ColorDot, LoadFailed, RankNumber},
     db::runoff_results,
     live::use_live_votes,
     tally::{Round, RunoffResult},
@@ -88,7 +88,11 @@ fn Winner(result: RunoffResult, live: bool) -> Element {
                 span { class: "text-4xl font-bold", "{winner.name}" }
             }
             Text { tone: TextTone::Secondary,
-                "Won by instant runoff over {rounds} {round_word}, from {ballots} {ballot_word}."
+                if rounds == 1 {
+                    "A majority of first choices, from {ballots} {ballot_word}."
+                } else {
+                    "Won by instant runoff over {rounds} {round_word}, from {ballots} {ballot_word}."
+                }
             }
         }
     }
@@ -192,9 +196,22 @@ fn Rounds(rounds: ReadSignal<Vec<Round>>, ballots: u32) -> Element {
 
 fn round_note(round: &Round, ballots: u32, live: u32) -> String {
     let need = live / 2 + 1;
-    let mut note = format!("{live} of {ballots} ballots still counting; {need} wins.");
+    let counting = if live == ballots {
+        format!("All {ballots} ballots counting")
+    } else {
+        format!("{live} of {ballots} ballots still counting")
+    };
+    let mut note = format!("{counting}; a majority is {need}.");
     if round.exhausted > 0 {
-        note.push_str(&format!(" {} ran out of colors.", round.exhausted));
+        let ran_out = if round.exhausted == 1 {
+            "ballot has"
+        } else {
+            "ballots have"
+        };
+        note.push_str(&format!(
+            " {} {ran_out} no colors left in the race.",
+            round.exhausted
+        ));
     }
     let silent = round
         .eliminated
@@ -202,7 +219,8 @@ fn round_note(round: &Round, ballots: u32, live: u32) -> String {
         .filter(|slug| !round.tallies.iter().any(|(s, n)| s == *slug && *n > 0))
         .count();
     if silent > 0 {
-        note.push_str(&format!(" {silent} with no votes go out."));
+        let colors = if silent == 1 { "color" } else { "colors" };
+        note.push_str(&format!(" {silent} {colors} with no votes also go out."));
     }
     note
 }
@@ -233,19 +251,20 @@ fn Bar(slug: String, votes: u32, share: f64, width: f64, out: bool) -> Element {
     }
 }
 
-/// The runoff's full order: the winner, then the rest in reverse order of
-/// elimination.
+/// The overall ranking (see `RunoffResult::order`).
 #[component]
 fn FinalOrder(order: Vec<String>) -> Element {
     rsx! {
-        Card { title: "Final order",
+        Card {
+            title: "Overall ranking",
+            subtitle: "Each place is the runoff winner among the colors left",
             List { variant: ListVariant::EdgeToEdge, lines: ListLines::Inset,
                 for (at, slug) in order.iter().enumerate() {
                     Item {
                         key: "{slug}",
                         start: rsx! {
-                            span { class: "flex items-center gap-2",
-                                Text { tone: TextTone::Secondary, "{at + 1}" }
+                            span { class: "flex items-center gap-3",
+                                RankNumber { rank: at + 1 }
                                 ColorDot { slug: slug.clone() }
                             }
                         },

@@ -91,16 +91,24 @@ pub enum Route {
 
         // The poll is in the URL, so a link to the Expanded results is just a
         // link, and switching polls replaces history rather than stacking.
+        //
+        // Public so a shared link opens where it points: a signed-out load
+        // would otherwise be redirected to the splash and lose the path.
+        // `AppShell` gets a new visitor their guest session before any of
+        // these screens asks the (still guarded) server functions anything.
         #[layout(AppShell)]
             #[transition(layer = stack_root, history = replace, handoff_from = Splash)]
+            #[public]
             #[route("/vote/:poll")]
             Vote { poll: Poll },
 
             #[transition(layer = stack_root, history = replace)]
+            #[public]
             #[route("/results/:poll")]
             Results { poll: Poll },
 
             #[transition(layer = stack_root, history = replace)]
+            #[public]
             #[route("/duel/:poll")]
             Duel { poll: Poll },
 
@@ -129,12 +137,13 @@ fn RootLayout() -> Element {
 
 /// Your brand, in one function.
 ///
-/// A quiet blue/slate palette with rounded, edged surfaces. Change the colors
+/// Violet to pink on a quiet slate ground, so the poll's own colors are the
+/// loudest thing on screen. Change the colors
 /// here and the token-based `app_look` follows; docs/styling.md covers both.
 pub fn app_theme(scheme: ColorScheme) -> Theme {
     let light = || Theme {
-        accent: "#2359c4".into(),
-        accent_secondary: "#315faf".into(),
+        accent: "#6a3fd1".into(),
+        accent_secondary: "#c23a8a".into(),
         text: "#1c2c45".into(),
         text_secondary: "#4e607a".into(),
         text_tertiary: "#5c6d85".into(),
@@ -149,9 +158,9 @@ pub fn app_theme(scheme: ColorScheme) -> Theme {
         ..Theme::default_light()
     };
     let dark = || Theme {
-        accent: "#8bb9ff".into(),
-        accent_secondary: "#9ad8e5".into(),
-        on_accent: "#0c2344".into(),
+        accent: "#b9a2ff".into(),
+        accent_secondary: "#ff92cc".into(),
+        on_accent: "#1d0f3d".into(),
         text: "#eef4ff".into(),
         text_secondary: "#c1cee2".into(),
         text_tertiary: "#a2b4ce".into(),

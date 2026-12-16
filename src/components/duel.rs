@@ -1,6 +1,6 @@
 use crate::{
     colors::{Poll, color_name, swatch},
-    components::shared::{ColorDot, LoadFailed, error_message},
+    components::shared::{ColorDot, LoadFailed, RankNumber, error_message},
     data_change::DataChange,
     db::{DuelPair, duel_board, next_duel, vote_duel},
     live::use_live_votes,
@@ -161,8 +161,8 @@ fn Board(poll: ReadSignal<Poll>) -> Element {
                         Item {
                             key: "{row.slug}",
                             start: rsx! {
-                                span { class: "flex items-center gap-2",
-                                    Text { tone: TextTone::Secondary, "{at + 1}" }
+                                span { class: "flex items-center gap-3",
+                                    RankNumber { rank: at + 1 }
                                     ColorDot { slug: row.slug.clone() }
                                 }
                             },

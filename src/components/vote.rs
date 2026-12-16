@@ -1,7 +1,7 @@
 use crate::{
     app::Route,
     colors::{Poll, Swatch, color_name},
-    components::shared::{ColorDot, LoadFailed, error_message},
+    components::shared::{ColorDot, LoadFailed, RankNumber, error_message},
     data_change::DataChange,
     db::{my_ballot, save_ballot, validate_ranking},
     state::AppState,
@@ -62,23 +62,102 @@ pub fn Vote(poll: ReadSignal<Poll>) -> Element {
     };
     let has_ballot = !saved_ranking.is_empty();
 
+    // The palette comes first: it is where voting happens, and its badges
+    // already show the order. The ranking below is for fixing the order, and
+    // the save button follows you down the page while there is something
+    // to save.
     rsx! {
         Stack {
             Text { tone: TextTone::Secondary,
                 "{poll().blurb()} Tap colors in order, favorite first. Rank as many as you like."
             }
-            Ranking { poll, draft, dirty, has_ballot }
+            if has_ballot && !dirty() {
+                Card {
+                    title: "Your ballot is in",
+                    end: rsx! {
+                        Button {
+                            fill: ButtonFill::Clear,
+                            onclick: move |_| animated_navigate(Route::Results { poll: poll() }),
+                            "See results"
+                        }
+                    },
+                    Text { tone: TextTone::Secondary,
+                        "Change it any time: saving again replaces it."
+                    }
+                }
+            }
             Palette { poll, draft, on_toggle: toggle }
+            if !draft.read().is_empty() {
+                Ranking { draft, dirty }
+            }
+            SaveBar { poll, draft, dirty, has_ballot }
         }
     }
 }
 
-/// Your ranking so far, with the save button. Its own component, since it
-/// re-renders on every drag and tap while the palette mostly does not.
+/// Your ranking so far, to drag into order. Its own component, since it
+/// re-renders on every drag while the palette does not.
 #[component]
-fn Ranking(
+fn Ranking(mut draft: Signal<Vec<String>>, mut dirty: Signal<bool>) -> Element {
+    let ranking = draft.read();
+    rsx! {
+        Card {
+            title: "Your ranking",
+            subtitle: "Drag to reorder",
+            end: rsx! {
+                Button {
+                    fill: ButtonFill::Clear,
+                    onclick: move |_| {
+                        draft.write().clear();
+                        dirty.set(true);
+                    },
+                    "Clear"
+                }
+            },
+            ReorderList {
+                on_reorder: move |moved: ReorderEvent| {
+                    draft.with_mut(|ranking| moved.apply(ranking));
+                    dirty.set(true);
+                },
+                List { variant: ListVariant::EdgeToEdge, lines: ListLines::Inset,
+                    for (index, slug) in ranking.iter().enumerate() {
+                        ReorderItem { key: "{slug}", index,
+                            Item {
+                                start: rsx! {
+                                    span { class: "flex items-center gap-3",
+                                        ReorderHandle { label: format!("Move {}", color_name(slug)) }
+                                        RankNumber { rank: index + 1 }
+                                        ColorDot { slug: slug.clone() }
+                                    }
+                                },
+                                label: color_name(slug).to_string(),
+                                end: rsx! {
+                                    Button {
+                                        fill: ButtonFill::Clear,
+                                        aria_label: format!("Remove {}", color_name(slug)),
+                                        onclick: move |_| {
+                                            draft.write().remove(index);
+                                            dirty.set(true);
+                                        },
+                                        X { size: 18 }
+                                    }
+                                },
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Cast or update the ballot. Sticks to the bottom of the screen while
+/// there are unsaved picks, so the palette never has to be scrolled past to
+/// reach it.
+#[component]
+fn SaveBar(
     poll: ReadSignal<Poll>,
-    mut draft: Signal<Vec<String>>,
+    draft: Signal<Vec<String>>,
     mut dirty: Signal<bool>,
     has_ballot: bool,
 ) -> Element {
@@ -114,69 +193,31 @@ fn Ranking(
         }
     };
 
-    let ranking = draft.read();
-    let label = match (has_ballot, dirty()) {
-        (true, false) => "Saved",
-        (true, true) => "Update ballot",
-        (false, _) => "Cast ballot",
+    let count = draft.read().len();
+    // Nothing to save: an unchanged saved ballot, or an empty new one.
+    // An emptied saved ballot cannot be cast, so it waits for picks too.
+    if count == 0 || (has_ballot && !dirty()) {
+        return rsx! {};
+    }
+    let label = if has_ballot {
+        "Update ballot"
+    } else {
+        "Cast ballot"
+    };
+    let picks = if count == 1 {
+        "1 color".to_string()
+    } else {
+        format!("{count} colors")
     };
 
     rsx! {
-        Card { title: "Your ranking",
-            Stack {
-                if ranking.is_empty() {
-                    Text { tone: TextTone::Tertiary, "Nothing ranked yet." }
-                } else {
-                    ReorderList {
-                        on_reorder: move |moved: ReorderEvent| {
-                            draft.with_mut(|ranking| moved.apply(ranking));
-                            dirty.set(true);
-                        },
-                        List { variant: ListVariant::EdgeToEdge, lines: ListLines::Inset,
-                            for (index, slug) in ranking.iter().enumerate() {
-                                ReorderItem { key: "{slug}", index,
-                                    Item {
-                                        start: rsx! {
-                                            span { class: "flex items-center gap-2",
-                                                ReorderHandle { label: format!("Move {}", color_name(slug)) }
-                                                Text { tone: TextTone::Secondary, "{index + 1}" }
-                                                ColorDot { slug: slug.clone() }
-                                            }
-                                        },
-                                        label: color_name(slug).to_string(),
-                                        end: rsx! {
-                                            Button {
-                                                fill: ButtonFill::Clear,
-                                                aria_label: format!("Remove {}", color_name(slug)),
-                                                onclick: move |_| {
-                                                    draft.write().remove(index);
-                                                    dirty.set(true);
-                                                },
-                                                X { size: 18 }
-                                            }
-                                        },
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                Button {
-                    size: ButtonSize::Lg,
-                    expand: ButtonExpand::Block,
-                    loading: saving(),
-                    disabled: ranking.is_empty() || (has_ballot && !dirty()),
-                    onclick: save,
-                    "{label}"
-                }
-                if has_ballot && !dirty() {
-                    Button {
-                        fill: ButtonFill::Clear,
-                        expand: ButtonExpand::Block,
-                        onclick: move |_| animated_navigate(Route::Results { poll: poll() }),
-                        "See the results"
-                    }
-                }
+        div { class: "sticky bottom-0 z-10 pt-1 pb-3",
+            Button {
+                size: ButtonSize::Lg,
+                expand: ButtonExpand::Block,
+                loading: saving(),
+                onclick: save,
+                "{label} · {picks}"
             }
         }
     }
@@ -212,18 +253,28 @@ fn Tile(swatch: Swatch, rank: Option<usize>, on_toggle: Callback<&'static str>) 
         Some(rank) => format!("{}, ranked {rank}. Remove", swatch.name),
         None => format!("Rank {}", swatch.name),
     };
-    // Ranked tiles step back so the ones left to place stand out.
-    let opacity = if rank.is_some() { "0.55" } else { "1" };
+    // A ranked tile keeps its full color (fading it read as "disabled") and
+    // gains a ring and a numbered badge in the swatch's own ink.
+    let ink = swatch.ink();
+    let ring = if rank.is_some() {
+        format!("inset 0 0 0 3px {ink}, inset 0 0 0 5px {}", swatch.hex)
+    } else {
+        "inset 0 0 0 1px color-mix(in srgb, var(--g3-color-text) 15%, transparent)".to_string()
+    };
     rsx! {
         button {
             r#type: "button",
-            class: "relative flex min-h-20 flex-col justify-end rounded-2xl p-3 text-left font-semibold transition-opacity",
-            style: "background: {swatch.hex}; color: {swatch.ink()}; opacity: {opacity}; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g3-color-text) 15%, transparent);",
+            class: "relative flex min-h-20 flex-col justify-end rounded-2xl p-3 text-left font-semibold transition-shadow",
+            style: "background: {swatch.hex}; color: {ink}; box-shadow: {ring};",
             aria_label: label,
             aria_pressed: rank.is_some(),
             onclick: move |_| on_toggle.call(slug),
             if let Some(rank) = rank {
-                span { class: "absolute top-2 right-3 text-lg", "{rank}" }
+                span {
+                    class: "absolute top-2 right-2 flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-sm font-bold tabular-nums",
+                    style: "background: {ink}; color: {swatch.hex};",
+                    "{rank}"
+                }
             }
             span { "{swatch.name}" }
         }
