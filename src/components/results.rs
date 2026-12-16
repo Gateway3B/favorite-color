@@ -244,8 +244,10 @@ fn FinalOrder(order: Vec<String>) -> Element {
                     Item {
                         key: "{slug}",
                         start: rsx! {
-                            Text { tone: TextTone::Secondary, "{at + 1}" }
-                            ColorDot { slug: slug.clone() }
+                            span { class: "flex items-center gap-2",
+                                Text { tone: TextTone::Secondary, "{at + 1}" }
+                                ColorDot { slug: slug.clone() }
+                            }
                         },
                         label: color_name(slug).to_string(),
                     }

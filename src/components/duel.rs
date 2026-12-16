@@ -161,8 +161,10 @@ fn Board(poll: ReadSignal<Poll>) -> Element {
                         Item {
                             key: "{row.slug}",
                             start: rsx! {
-                                Text { tone: TextTone::Secondary, "{at + 1}" }
-                                ColorDot { slug: row.slug.clone() }
+                                span { class: "flex items-center gap-2",
+                                    Text { tone: TextTone::Secondary, "{at + 1}" }
+                                    ColorDot { slug: row.slug.clone() }
+                                }
                             },
                             label: color_name(&row.slug).to_string(),
                             description: format!("{}–{}", row.wins, row.losses),

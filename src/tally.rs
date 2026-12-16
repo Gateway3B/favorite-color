@@ -104,7 +104,7 @@ pub fn instant_runoff(candidates: &[&str], ballots: &[Vec<String>]) -> RunoffRes
             .rev()
             .map(|slug| (slug.to_string(), counts[slug]))
             .collect();
-        tallies.sort_by(|a, b| b.1.cmp(&a.1));
+        tallies.sort_by_key(|tally| std::cmp::Reverse(tally.1));
 
         let leader = *ranked.last().expect("at least one candidate");
         if live == 0 {

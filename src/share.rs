@@ -235,9 +235,11 @@ fn origin(headers: &HeaderMap) -> String {
     if let Ok(url) = std::env::var("PUBLIC_URL") {
         return url.trim_end_matches('/').to_string();
     }
-    let host = headers
-        .get(header::HOST)
-        .and_then(|value| value.to_str().ok())
+    // A proxy in front (the dev server's, a tunnel) names the host people
+    // used in `X-Forwarded-Host`; `Host` is then the proxy's own hop.
+    let host = ["x-forwarded-host", header::HOST.as_str()]
+        .iter()
+        .find_map(|name| headers.get(*name).and_then(|value| value.to_str().ok()))
         .unwrap_or("localhost");
     let scheme = headers
         .get("x-forwarded-proto")

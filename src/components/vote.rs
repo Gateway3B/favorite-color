@@ -30,10 +30,13 @@ pub fn Vote(poll: ReadSignal<Poll>) -> Element {
     let mut dirty = use_signal(|| false);
     let mut seeded_for = use_signal(|| None::<Poll>);
 
+    // Subscribes to the poll and the saved ballot only: `dirty` and
+    // `seeded_for` are peeked, since this effect writes them and a tracked
+    // read would rerun it on its own writes, forever.
     use_effect(move || {
         let poll = poll();
         if let Some(Ok(ranking)) = &*saved.read()
-            && (seeded_for() != Some(poll) || !dirty())
+            && (*seeded_for.peek() != Some(poll) || !*dirty.peek())
         {
             draft.set(ranking.clone());
             dirty.set(false);
@@ -134,9 +137,11 @@ fn Ranking(
                                 ReorderItem { key: "{slug}", index,
                                     Item {
                                         start: rsx! {
-                                            ReorderHandle { label: format!("Move {}", color_name(slug)) }
-                                            Text { tone: TextTone::Secondary, "{index + 1}" }
-                                            ColorDot { slug: slug.clone() }
+                                            span { class: "flex items-center gap-2",
+                                                ReorderHandle { label: format!("Move {}", color_name(slug)) }
+                                                Text { tone: TextTone::Secondary, "{index + 1}" }
+                                                ColorDot { slug: slug.clone() }
+                                            }
                                         },
                                         label: color_name(slug).to_string(),
                                         end: rsx! {

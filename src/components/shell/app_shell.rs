@@ -122,7 +122,7 @@ fn ShellNav(route: ReadSignal<Route>, compact: AdaptiveNavCompact) -> Element {
             last_poll.set(poll);
         }
     });
-    let poll = move || poll_of(&route.read()).unwrap_or_else(|| last_poll());
+    let poll = move || poll_of(&route.read()).unwrap_or_else(|| *last_poll.read());
 
     rsx! {
         AdaptiveNav { compact,
