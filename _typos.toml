@@ -1,0 +1,17 @@
+[files]
+extend-exclude = [
+    "target/**",
+    "node_modules/**",
+    "playwright-report/**",
+    "test-results/**",
+    "dist/**",
+    "assets/tailwind.css",
+]
+
+[default.extend-words]
+# App Store review codes, such as ITMS-91053 in ios/PrivacyInfo.xcprivacy.
+ITMS = "ITMS"
+dioxus = "dioxus"
+surreal = "surreal"
+surrealdb = "surrealdb"
+ratatui = "ratatui"
