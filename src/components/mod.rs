@@ -10,7 +10,11 @@ mod auth;
 
 mod duel;
 
+mod groups;
+
 mod results;
+
+mod scope;
 
 mod settings;
 
@@ -24,7 +28,9 @@ mod vote;
 
 pub use auth::*;
 pub use duel::*;
+pub use groups::*;
 pub use results::*;
+pub use scope::*;
 pub use settings::*;
 pub use shell::*;
 pub use updates::*;

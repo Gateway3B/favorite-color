@@ -1,6 +1,10 @@
 use crate::{
+    app::Route,
     colors::{Poll, color_name, swatch},
-    components::shared::{ColorDot, LoadFailed, RankNumber, error_message},
+    components::{
+        ScopePicker,
+        shared::{ColorDot, LoadFailed, MembersOnly, RankNumber, error_message},
+    },
     data_change::DataChange,
     db::{DuelPair, duel_board, next_duel, vote_duel},
     live::use_live_votes,
@@ -8,6 +12,7 @@ use crate::{
 };
 use dioxus::prelude::*;
 use g3_cache::use_cached;
+use g3_route_transitions::animated_navigate;
 use g3_ui::{
     Badge, Button, ButtonExpand, ButtonFill, Card, Color, Grid, GridColumns, Item, List, ListLines,
     ListVariant, Spinner, Stack, Text, TextTone, use_toast,
@@ -15,11 +20,24 @@ use g3_ui::{
 
 /// Two colors, pick one; every pick feeds an Elo rating per poll.
 #[component]
-pub fn Duel(poll: ReadSignal<Poll>) -> Element {
+pub fn Duel(poll: ReadSignal<Poll>, group: ReadSignal<Option<String>>) -> Element {
     rsx! {
-        Stack {
+        Grid {
+            columns: GridColumns::Count(1),
+            expanded_columns: GridColumns::Count(2),
+            class: "items-start",
             Matchup { poll }
-            Board { poll }
+            Stack {
+                // Your picks count everywhere; the picker only chooses whose
+                // picks the board below replays.
+                ScopePicker {
+                    group,
+                    on_change: move |group| {
+                        spawn(animated_navigate(Route::Duel { poll: poll(), group }));
+                    },
+                }
+                Board { poll, group }
+            }
         }
     }
 }
@@ -129,14 +147,18 @@ fn Contender(slug: String, disabled: bool, on_pick: EventHandler<()>) -> Element
 
 /// The head-to-head ratings, live.
 #[component]
-fn Board(poll: ReadSignal<Poll>) -> Element {
+fn Board(poll: ReadSignal<Poll>, group: ReadSignal<Option<String>>) -> Element {
     let live = use_live_votes();
-    let board = use_cached(duel_board, (poll(),));
+    let board = use_cached(duel_board, (poll(), group()));
 
     let read = board.read();
     let board = match read.as_ref() {
         None => return rsx! { Spinner { center: true } },
-        Some(Err(_)) => return rsx! { LoadFailed {} },
+        Some(Err(error)) => {
+            return rsx! {
+                MembersOnly { error: error_message(error), to_everyone: Route::Duel { poll: poll(), group: None } }
+            };
+        }
         Some(Ok(board)) => board,
     };
     let duels = board.duels;

@@ -11,7 +11,7 @@
 
 use g3_cache::invalidate_cached;
 
-use crate::db::{duel_board, my_ballot, runoff_results};
+use crate::db::{duel_board, group_by_code, my_ballot, my_groups, runoff_results};
 
 /// What a mutation changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,6 +21,9 @@ pub enum DataChange {
     Votes,
     /// Your own ballot was saved (`save_ballot`).
     MyBallot,
+    /// You made, joined or left a group (`create_group`, `join_group`,
+    /// `leave_group`): its member count, and whose votes its results count.
+    Groups,
 }
 
 /// Marks the cached reads `change` can affect stale, so mounted screens
@@ -30,10 +33,19 @@ pub fn invalidate(change: DataChange) {
         DataChange::Votes => {
             invalidate_cached(runoff_results);
             invalidate_cached(duel_board);
+            // Joins and leaves arrive on the live stream too.
+            invalidate_cached(my_groups);
+            invalidate_cached(group_by_code);
         }
         DataChange::MyBallot => {
             invalidate_cached(my_ballot);
             invalidate_cached(runoff_results);
+        }
+        DataChange::Groups => {
+            invalidate_cached(my_groups);
+            invalidate_cached(group_by_code);
+            invalidate_cached(runoff_results);
+            invalidate_cached(duel_board);
         }
     }
 }

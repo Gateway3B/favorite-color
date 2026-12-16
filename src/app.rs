@@ -7,7 +7,7 @@
 
 use crate::{
     colors::Poll,
-    components::{AppShell, Duel, Results, Settings, Splash, UpdatePrompt, Vote},
+    components::{AppShell, Duel, Groups, Join, Results, Settings, Splash, UpdatePrompt, Vote},
     db::ColorScheme,
     state::{AppState, AppStateProvider},
 };
@@ -102,15 +102,28 @@ pub enum Route {
             #[route("/vote/:poll")]
             Vote { poll: Poll },
 
+            // `group` is a group's code: its members' results instead of
+            // everyone's. In the URL so a group's results are a link too.
             #[transition(layer = stack_root, history = replace)]
             #[public]
-            #[route("/results/:poll")]
-            Results { poll: Poll },
+            #[route("/results/:poll?:group")]
+            Results { poll: Poll, group: Option<String> },
 
             #[transition(layer = stack_root, history = replace)]
             #[public]
-            #[route("/duel/:poll")]
-            Duel { poll: Poll },
+            #[route("/duel/:poll?:group")]
+            Duel { poll: Poll, group: Option<String> },
+
+            #[transition(layer = stack_root)]
+            #[route("/groups")]
+            Groups {},
+
+            // An invite link. Public, like the polls, so it opens for someone
+            // who has never visited.
+            #[transition(layer = stack_root)]
+            #[public]
+            #[route("/join/:code")]
+            Join { code: String },
 
             #[transition(layer = stack_root)]
             #[route("/settings")]
@@ -274,6 +287,7 @@ mod transition_tests {
     fn tabs_cross_fade_rather_than_sliding() {
         let results = Route::Results {
             poll: Poll::Classic,
+            group: None,
         };
         assert_eq!(
             vote(Poll::Classic).transition_to(&results),
@@ -281,7 +295,8 @@ mod transition_tests {
         );
         assert_eq!(
             results.transition_to(&Route::Duel {
-                poll: Poll::Classic
+                poll: Poll::Classic,
+                group: None,
             }),
             NavigationTransition::CrossFade
         );
@@ -295,17 +310,32 @@ mod transition_tests {
             (
                 Route::Results {
                     poll: Poll::Classic,
+                    group: None,
                 },
                 Route::Results {
                     poll: Poll::AnythingGoes,
+                    group: None,
                 },
             ),
             (
                 Route::Duel {
                     poll: Poll::Expanded,
+                    group: None,
                 },
                 Route::Duel {
                     poll: Poll::Classic,
+                    group: None,
+                },
+            ),
+            // Switching between everyone and a group, too.
+            (
+                Route::Results {
+                    poll: Poll::Classic,
+                    group: None,
+                },
+                Route::Results {
+                    poll: Poll::Classic,
+                    group: Some("ABC234".to_string()),
                 },
             ),
         ] {
@@ -324,10 +354,26 @@ mod transition_tests {
         assert_eq!(vote(Poll::AnythingGoes).to_string(), "/vote/anything-goes");
         assert_eq!(
             Route::Results {
-                poll: Poll::Expanded
+                poll: Poll::Expanded,
+                group: None,
             }
             .to_string(),
             "/results/expanded"
+        );
+        assert_eq!(
+            Route::Results {
+                poll: Poll::Greens,
+                group: Some("ABC234".to_string()),
+            }
+            .to_string(),
+            "/results/greens?group=ABC234"
+        );
+        assert_eq!(
+            Route::Join {
+                code: "ABC234".to_string()
+            }
+            .to_string(),
+            "/join/ABC234"
         );
     }
 

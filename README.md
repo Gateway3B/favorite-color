@@ -11,6 +11,9 @@ SurrealDB, g3-ui).
 - **Live results** over server-sent events (`src/live.rs`).
 - **One ballot per browser.** A first visit quietly gets a guest session; the
   cookie brings your ballot back and replaces it when you vote again.
+- **Groups.** Make a group, send its invite link, and see results and Elo
+  ratings counted among its members. Your one ballot counts for everyone and
+  in each group you're in.
 - **Head to head.** Pick between two colors; every pick feeds an Elo board per
   poll.
 - **Link previews.** `/` and `/share/<poll>` carry Open Graph tags, and

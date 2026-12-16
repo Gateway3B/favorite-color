@@ -44,6 +44,20 @@ test("a visitor can vote, see the results and judge a pair", async ({ page }) =>
   expectCleanHydration();
 });
 
+test("a friend joins a group from its invite link", async ({ browser }) => {
+  const alex = await (await browser.newContext()).newPage();
+  await alex.goto("/groups");
+  await alex.waitForTimeout(2000);
+  await alex.getByLabel("Group name").fill("Smoke test club");
+  await alex.getByRole("button", { name: "Create group" }).click();
+  const code = (await alex.getByText(/code [A-Z0-9]{6}/).innerText()).match(/code (\w{6})/)[1];
+
+  const sam = await (await browser.newContext()).newPage();
+  await sam.goto(`/join/${code}`);
+  await sam.getByRole("button", { name: "Join Smoke test club" }).click();
+  await expect(sam).toHaveURL(new RegExp(`group=${code}`));
+});
+
 test("links unfurl with the latest results", async ({ request }) => {
   const page = await (await request.get("/share/classic")).text();
   expect(page).toContain('property="og:image"');

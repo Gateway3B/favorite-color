@@ -60,7 +60,13 @@ mod tests {
     fn the_public_pages_are_exactly_these() {
         assert_eq!(
             Route::PUBLIC_PATTERNS,
-            ["/", "/vote/:poll", "/results/:poll", "/duel/:poll"]
+            [
+                "/",
+                "/vote/:poll",
+                "/results/:poll",
+                "/duel/:poll",
+                "/join/:code"
+            ]
         );
     }
 
@@ -85,7 +91,10 @@ mod tests {
         // Shared links open where they point; the shell signs the visitor in.
         assert!(guard.allows_signed_out("/vote/classic"));
         assert!(guard.allows_signed_out("/results/greens"));
+        assert!(guard.allows_signed_out("/join/ABC234"));
         assert!(!guard.allows_signed_out("/settings"));
+        assert!(!guard.allows_signed_out("/groups"));
+        assert!(!guard.allows_signed_out("/api/v1/my_groups"));
         assert!(!guard.allows_signed_out("/api/v1/runoff"));
         assert!(!guard.allows_signed_out("/api/v1/save_ballot"));
         // The catch-all redirect sends unknown paths to the splash, but that

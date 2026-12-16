@@ -72,10 +72,12 @@ pub async fn save_ballot(poll: Poll, ranking: Vec<String>) -> Result<()> {
     Ok(())
 }
 
-/// The instant-runoff count for `poll`, from every ballot cast in it.
-#[get("/api/v1/runoff?poll", crate::StateExtractor { db, .. }: crate::StateExtractor)]
-pub async fn runoff_results(poll: Poll) -> Result<RunoffResult> {
-    Ok(count_runoff(&db, poll).await?)
+/// The instant-runoff count for `poll`: every ballot cast in it, or with a
+/// group code, its members' ballots.
+#[get("/api/v1/runoff?poll&group", crate::StateExtractor { db, session_user, .. }: crate::StateExtractor)]
+pub async fn runoff_results(poll: Poll, group: Option<String>) -> Result<RunoffResult> {
+    let crew = super::scope(&db, session_user.record_id(), group).await?;
+    Ok(count_runoff(&db, poll, crew).await?)
 }
 
 /// The count itself, for the server function and the link preview
@@ -84,10 +86,15 @@ pub async fn runoff_results(poll: Poll) -> Result<RunoffResult> {
 pub async fn count_runoff(
     db: &surrealdb::Surreal<surrealdb::engine::remote::ws::Client>,
     poll: Poll,
+    crew: Option<g3_auth::RecordId>,
 ) -> surrealdb::Result<RunoffResult> {
     let ballots = db
-        .query("SELECT VALUE ranking FROM ballot WHERE poll = $poll")
+        .query(
+            "SELECT VALUE ranking FROM ballot WHERE poll = $poll AND ($crew = NONE
+                OR owner IN (SELECT VALUE owner FROM membership WHERE crew = $crew))",
+        )
         .bind(("poll", poll.to_string()))
+        .bind(("crew", crew))
         .await?
         .take::<Vec<Vec<String>>>(0)?;
     // A color dropped from the catalog since a ballot was cast is skipped

@@ -260,7 +260,7 @@ async fn share_page(
     let Ok(poll) = Poll::from_str(&poll) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Ok(result) = crate::db::count_runoff(&db, poll).await else {
+    let Ok(result) = crate::db::count_runoff(&db, poll, None).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let origin = origin(&headers);
@@ -278,7 +278,7 @@ async fn og_image(Extension(db): Extension<Db>, Path(file): Path<String>) -> Res
     let Some(Ok(poll)) = file.strip_suffix(".png").map(Poll::from_str) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Ok(result) = crate::db::count_runoff(&db, poll).await else {
+    let Ok(result) = crate::db::count_runoff(&db, poll, None).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     // Drawing is a few milliseconds of CPU; keep it off the async workers.
@@ -314,7 +314,7 @@ pub async fn preview_root(Extension(db): Extension<Db>, request: Request, next: 
     if !is_html || !response.status().is_success() {
         return response;
     }
-    let Ok(result) = crate::db::count_runoff(&db, Poll::Classic).await else {
+    let Ok(result) = crate::db::count_runoff(&db, Poll::Classic, None).await else {
         return response;
     };
     let (mut parts, body) = response.into_parts();

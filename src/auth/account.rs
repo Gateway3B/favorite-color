@@ -17,6 +17,7 @@ const DELETE_ACCOUNT_QUERY: &str = r#"
 BEGIN TRANSACTION;
 DELETE ballot WHERE owner = $user;
 DELETE duel WHERE owner = $user;
+DELETE membership WHERE owner = $user;
 DELETE $user;
 COMMIT TRANSACTION;
 "#;

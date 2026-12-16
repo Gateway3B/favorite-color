@@ -1,7 +1,7 @@
 use crate::{app::Route, colors::Poll, components::ensure_session, state::AppState};
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{
-    ChartColumn, ServerOff, Settings as SettingsIcon, Swords, Vote as VoteIcon,
+    ChartColumn, ServerOff, Settings as SettingsIcon, Swords, Users, Vote as VoteIcon,
 };
 use g3_route_transitions::{
     RouteTransitionBaseRegion, RouteTransitionPageRegion, animated_navigate,
@@ -30,11 +30,20 @@ pub fn AppShell() -> Element {
     // same on the server and in the hydrating client.
     let ready = app_state.user.read().is_some() || matches!(*session.read(), Some(Ok(())));
     let unreachable = matches!(*session.read(), Some(Err(_)));
+    // The poll screens lay out in two columns on a wide screen; the rest are
+    // forms and lists that read best at a comfortable width.
+    let width = if poll_of(&route).is_some() {
+        ContentWidth::Wide
+    } else {
+        ContentWidth::Readable
+    };
 
     let title = match &route {
         Route::Vote { .. } => "Favorite Color",
         Route::Results { .. } => "Results",
         Route::Duel { .. } => "Head to Head",
+        Route::Groups {} => "Groups",
+        Route::Join { .. } => "Join a group",
         Route::Settings {} => "Settings",
         Route::Splash {} => "",
     };
@@ -58,7 +67,7 @@ pub fn AppShell() -> Element {
             RouteTransitionPageRegion {
                 Header { title, toolbar }
                 RouteTransitionBaseRegion { class: "app-route-body",
-                    Content { width: ContentWidth::Readable,
+                    Content { width,
                         if ready {
                             Outlet::<Route> {}
                         } else if unreachable {
@@ -83,16 +92,32 @@ pub fn AppShell() -> Element {
 /// The poll a route shows, if it shows one.
 fn poll_of(route: &Route) -> Option<Poll> {
     match route {
-        Route::Vote { poll } | Route::Results { poll } | Route::Duel { poll } => Some(*poll),
+        Route::Vote { poll } | Route::Results { poll, .. } | Route::Duel { poll, .. } => {
+            Some(*poll)
+        }
         _ => None,
     }
 }
 
-/// The same tab, on another poll.
+/// The group a route is scoped to, if any.
+fn group_of(route: &Route) -> Option<String> {
+    match route {
+        Route::Results { group, .. } | Route::Duel { group, .. } => group.clone(),
+        _ => None,
+    }
+}
+
+/// The same tab, on another poll, keeping its group.
 fn with_poll(route: &Route, poll: Poll) -> Route {
     match route {
-        Route::Results { .. } => Route::Results { poll },
-        Route::Duel { .. } => Route::Duel { poll },
+        Route::Results { group, .. } => Route::Results {
+            poll,
+            group: group.clone(),
+        },
+        Route::Duel { group, .. } => Route::Duel {
+            poll,
+            group: group.clone(),
+        },
         _ => Route::Vote { poll },
     }
 }
@@ -124,6 +149,7 @@ enum NavTab {
     Vote,
     Results,
     Duel,
+    Groups,
     Settings,
 }
 
@@ -132,6 +158,7 @@ impl NavTab {
         match route {
             Route::Results { .. } => Self::Results,
             Route::Duel { .. } => Self::Duel,
+            Route::Groups {} | Route::Join { .. } => Self::Groups,
             Route::Settings {} => Self::Settings,
             _ => Self::Vote,
         }
@@ -139,16 +166,23 @@ impl NavTab {
 }
 
 /// The navigation. Moving between Vote, Results and Head to Head keeps the
-/// poll you were looking at; from Settings they open the last one shown.
+/// poll you were looking at, and Results and Head to Head keep the group;
+/// from the other tabs they open the last ones shown.
 #[component]
 fn ShellNav(route: ReadSignal<Route>, compact: AdaptiveNavCompact) -> Element {
     let lit = use_memo(move || NavTab::of(&route.read()));
     let mut last_poll = use_signal(Poll::default);
+    let mut last_group = use_signal(|| None::<String>);
     use_effect(move || {
-        if let Some(poll) = poll_of(&route.read()) {
+        let route = route.read();
+        if let Some(poll) = poll_of(&route) {
             last_poll.set(poll);
         }
+        if matches!(*route, Route::Results { .. } | Route::Duel { .. }) {
+            last_group.set(group_of(&route));
+        }
     });
+    let group = move || last_group.peek().clone();
     let poll = move || poll_of(&route.read()).unwrap_or_else(|| *last_poll.read());
 
     rsx! {
@@ -163,13 +197,19 @@ fn ShellNav(route: ReadSignal<Route>, compact: AdaptiveNavCompact) -> Element {
                 label: "Results",
                 selected: lit() == NavTab::Results,
                 icon: rsx! { ChartColumn { size: 24 } },
-                onclick: move |_| animated_navigate(Route::Results { poll: poll() }),
+                onclick: move |_| animated_navigate(Route::Results { poll: poll(), group: group() }),
             }
             NavItem {
                 label: "Head to Head",
                 selected: lit() == NavTab::Duel,
                 icon: rsx! { Swords { size: 24 } },
-                onclick: move |_| animated_navigate(Route::Duel { poll: poll() }),
+                onclick: move |_| animated_navigate(Route::Duel { poll: poll(), group: group() }),
+            }
+            NavItem {
+                label: "Groups",
+                selected: lit() == NavTab::Groups,
+                icon: rsx! { Users { size: 24 } },
+                onclick: move |_| animated_navigate(Route::Groups {}),
             }
             NavItem {
                 label: "Settings",

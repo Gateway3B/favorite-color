@@ -77,18 +77,28 @@ pub fn Vote(poll: ReadSignal<Poll>) -> Element {
                     end: rsx! {
                         Button {
                             fill: ButtonFill::Clear,
-                            onclick: move |_| animated_navigate(Route::Results { poll: poll() }),
+                            onclick: move |_| animated_navigate(Route::Results { poll: poll(), group: None }),
                             "See results"
                         }
                     },
                     Text { tone: TextTone::Secondary,
-                        "Change it any time: saving again replaces it."
+                        "It counts for everyone and in each of your groups. Change it any time: "
+                        "saving again replaces it."
                     }
                 }
             }
-            Palette { poll, draft, on_toggle: toggle }
-            if !draft.read().is_empty() {
-                Ranking { draft, dirty }
+            // Side by side on a wide screen, the ranking staying in view
+            // while the palette scrolls; stacked on a phone.
+            Grid {
+                columns: GridColumns::Count(1),
+                expanded_columns: GridColumns::Count(2),
+                class: "items-start",
+                Palette { poll, draft, on_toggle: toggle }
+                div { class: "sticky top-4",
+                    if !draft.read().is_empty() {
+                        Ranking { draft, dirty }
+                    }
+                }
             }
             SaveBar { poll, draft, dirty, has_ballot }
         }
@@ -233,7 +243,8 @@ fn Palette(
 ) -> Element {
     let ranking = draft.read();
     rsx! {
-        Grid { columns: GridColumns::Count(3), medium_columns: GridColumns::Count(4),
+        // As many 7rem tiles as fit: three on a phone, more on a wide screen.
+        Grid { columns: GridColumns::Fit(7.0),
             for swatch in poll().colors() {
                 Tile {
                     key: "{swatch.slug}",

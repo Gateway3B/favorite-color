@@ -115,13 +115,23 @@ use surrealdb_types::SurrealValue;
 struct ResultRow {
     winner: String,
     loser: String,
+    // Selected only so the rows can be ordered by it.
+    #[allow(dead_code, reason = "Read by the query's ORDER BY, not by Rust.")]
+    updated_at: surrealdb_types::Datetime,
 }
 
-/// The Elo board for `poll`, replayed from every verdict between its colors.
-#[get("/api/v1/duel_board?poll", crate::StateExtractor { db, .. }: crate::StateExtractor)]
-pub async fn duel_board(poll: Poll) -> Result<DuelBoard> {
+/// The Elo board for `poll`, replayed from every verdict between its colors:
+/// everyone's, or with a group code, its members'.
+#[get("/api/v1/duel_board?poll&group", crate::StateExtractor { db, session_user, .. }: crate::StateExtractor)]
+pub async fn duel_board(poll: Poll, group: Option<String>) -> Result<DuelBoard> {
+    let crew = super::scope(&db, session_user.record_id(), group).await?;
     let rows = db
-        .query("SELECT winner, loser FROM duel ORDER BY updated_at ASC")
+        .query(
+            "SELECT winner, loser, updated_at FROM duel WHERE $crew = NONE
+                OR owner IN (SELECT VALUE owner FROM membership WHERE crew = $crew)
+             ORDER BY updated_at ASC",
+        )
+        .bind(("crew", crew))
         .await?
         .take::<Vec<ResultRow>>(0)?;
     let results: Vec<(String, String)> = rows

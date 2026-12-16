@@ -16,6 +16,8 @@ mod ballot;
 
 mod duel;
 
+mod group;
+
 mod ids;
 
 mod user;
@@ -26,6 +28,7 @@ pub use ballot::*;
 #[cfg(feature = "server")]
 pub use connection::*;
 pub use duel::*;
+pub use group::*;
 pub use ids::*;
 pub use user::*;
 pub use utils::*;
