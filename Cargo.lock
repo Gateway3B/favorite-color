@@ -1642,6 +1642,7 @@ dependencies = [
  "dioxus-logger",
  "dioxus-router",
  "dioxus-server",
+ "dioxus-timers",
  "dioxus-web",
  "manganis",
  "serde",
@@ -2721,6 +2722,46 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
+name = "favorite-color"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "axum-macros",
+ "axum_session",
+ "axum_session_auth",
+ "cfg-if",
+ "chrono",
+ "dioxus",
+ "dioxus-fullstack",
+ "dioxus-icons",
+ "dotenvy",
+ "g3-auth",
+ "g3-cache",
+ "g3-native-plugins",
+ "g3-route-transitions",
+ "g3-telemetry",
+ "g3-ui",
+ "getrandom 0.2.17",
+ "getrandom 0.3.4",
+ "jni 0.21.1",
+ "manganis",
+ "png",
+ "rustls",
+ "serde",
+ "serde_json",
+ "strum",
+ "strum_macros",
+ "surrealdb",
+ "surrealdb-types",
+ "surrealkit",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "fdeflate"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2985,45 +3026,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54614a3312934d066701a80f20f15fa3b56d67ac7722b39eea5b4c9dd1d66c94"
 dependencies = [
  "thread_local",
-]
-
-[[package]]
-name = "g3-app"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "axum",
- "axum-macros",
- "axum_session",
- "axum_session_auth",
- "cfg-if",
- "chrono",
- "dioxus",
- "dioxus-fullstack",
- "dioxus-icons",
- "dotenvy",
- "g3-auth",
- "g3-cache",
- "g3-native-plugins",
- "g3-route-transitions",
- "g3-telemetry",
- "g3-ui",
- "getrandom 0.2.17",
- "getrandom 0.3.4",
- "jni 0.21.1",
- "manganis",
- "rustls",
- "serde",
- "serde_json",
- "strum",
- "strum_macros",
- "surrealdb",
- "surrealdb-types",
- "surrealkit",
- "tokio",
- "tracing",
- "url",
 ]
 
 [[package]]
