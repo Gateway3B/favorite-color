@@ -33,7 +33,7 @@ pub(crate) use impl_id;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::{Note, User};
+    use crate::db::User;
     use surrealdb_types::Datetime;
 
     #[test]
@@ -47,22 +47,11 @@ mod tests {
             color_scheme: crate::db::ColorScheme::Auto,
             created_at: Datetime::default(),
         };
-        let note = Note {
-            id: RecordId::new("note", "n1"),
-            owner: user.id.clone(),
-            title: "Title".to_string(),
-            body: String::new(),
-            pinned: false,
-            created_at: Datetime::default(),
-            updated_at: Datetime::default(),
-        };
-
-        // The point of the trait: one signature over both.
+        // The point of the trait: one signature over every row type.
         fn key_of(row: &impl Id) -> String {
             crate::db::record_key(&row.get_id())
         }
 
         assert_eq!(key_of(&user), "u1");
-        assert_eq!(key_of(&note), "n1");
     }
 }

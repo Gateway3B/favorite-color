@@ -10,6 +10,9 @@ mod error_message;
 
 mod resource_states;
 
+mod swatch;
+
 pub use confirm::*;
 pub use error_message::*;
 pub use resource_states::*;
+pub use swatch::*;

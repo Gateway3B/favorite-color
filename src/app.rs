@@ -6,10 +6,8 @@
 //! declared here, next to the route it belongs to.
 
 use crate::{
-    components::{
-        AppShell, EditNote, NewNote, NoteDetail, Notes, Settings, SheetShell, SignIn, Splash,
-        UpdatePrompt,
-    },
+    colors::Poll,
+    components::{AppShell, Duel, Results, Settings, Splash, UpdatePrompt, Vote},
     db::ColorScheme,
     state::{AppState, AppStateProvider},
 };
@@ -20,7 +18,6 @@ use g3_route_transitions::{
     RouteTransitions, use_browser_history_transitions, use_native_back_navigation,
 };
 use g3_ui::{AppWrapper, Look, Theme};
-use strum_macros::{Display, EnumString};
 
 /// Blocks first paint on the stylesheet for web builds. The runtime
 /// `document::Link` below is not redundant with it: desktop and mobile
@@ -46,18 +43,6 @@ pub fn native_head() -> String {
 /// Declared rather than left to the browser, which otherwise requests
 /// `/favicon.ico` on every load and takes a 404 for it.
 const FAVICON: Asset = asset!("/assets/logo.svg");
-
-/// Which notes the list shows.
-///
-/// In the URL rather than in `AppState`, which is the pattern to copy for any
-/// per-screen filter or tab: it survives a refresh, browser back moves
-/// through it, and a link to a filtered view is just a link.
-#[derive(Default, Display, Clone, Copy, PartialEq, Eq, Debug, EnumString)]
-pub enum NotesFilter {
-    #[default]
-    All,
-    Pinned,
-}
 
 /// The route table.
 ///
@@ -97,48 +82,31 @@ pub enum Route {
     // router at `/`.
     #[redirect("/:.._segments", |_segments: Vec<String>| Route::Splash {})]
     #[layout(RootLayout)]
+        // Public because it is what signs a new visitor in (as a guest, with
+        // no screen to press: the cookie it sets is what keeps one ballot per
+        // person).
         #[public]
         #[route("/")]
         Splash {},
 
-        #[transition(handoff_from = Splash)]
-        #[public]
-        #[route("/signin")]
-        SignIn {},
-
+        // The poll is in the URL, so a link to the Expanded results is just a
+        // link, and switching polls replaces history rather than stacking.
         #[layout(AppShell)]
-            #[transition(layer = stack_root, history = replace, handoff_from = (Splash, SignIn))]
-            #[route("/notes?:filter")]
-            Notes { filter: Option<NotesFilter> },
+            #[transition(layer = stack_root, history = replace, handoff_from = Splash)]
+            #[route("/vote/:poll")]
+            Vote { poll: Poll },
+
+            #[transition(layer = stack_root, history = replace)]
+            #[route("/results/:poll")]
+            Results { poll: Poll },
+
+            #[transition(layer = stack_root, history = replace)]
+            #[route("/duel/:poll")]
+            Duel { poll: Poll },
 
             #[transition(layer = stack_root)]
             #[route("/settings")]
             Settings {},
-        #[end_layout]
-
-        // Sheets rise beside the desktop rail rather than over it, so they get
-        // a layout that renders the same rail (hidden on phones). Reachable
-        // from both the list and the detail page, so they belong to neither.
-        #[layout(SheetShell)]
-            #[transition(layer = sheet)]
-            #[route("/notes/new")]
-            NewNote {},
-
-            #[transition(layer = sheet)]
-            #[route("/notes/:id/edit")]
-            EditNote { id: String },
-        #[end_layout]
-
-        // Pushed pages reuse the tab shell, so the navigation stays put while
-        // only the page slides. The page supplies its own header.
-        //
-        // No `#[end_layout]` after this one, or after `RootLayout`: a layout
-        // opened and never closed runs to the end of the enum, and the macro
-        // rejects a trailing close with nothing after it.
-        #[layout(AppShell)]
-            #[transition(layer = stack_page)]
-            #[route("/notes/:id")]
-            NoteDetail { id: String },
 }
 
 /// Wraps every route so `use_native_back_navigation` is installed exactly
@@ -289,96 +257,73 @@ mod transition_tests {
     use super::*;
     use g3_route_transitions::NavigationTransition;
 
-    fn notes() -> Route {
-        Route::Notes { filter: None }
-    }
-
-    fn detail() -> Route {
-        Route::NoteDetail {
-            id: "abc".to_string(),
-        }
+    fn vote(poll: Poll) -> Route {
+        Route::Vote { poll }
     }
 
     #[test]
     fn tabs_cross_fade_rather_than_sliding() {
-        // Peer tabs have no spatial relationship, so sliding between them
-        // would imply a hierarchy that does not exist.
+        let results = Route::Results {
+            poll: Poll::Classic,
+        };
         assert_eq!(
-            notes().transition_to(&Route::Settings {}),
+            vote(Poll::Classic).transition_to(&results),
             NavigationTransition::CrossFade
         );
-        assert!(!notes().replaces_history(&Route::Settings {}));
+        assert_eq!(
+            results.transition_to(&Route::Duel {
+                poll: Poll::Classic
+            }),
+            NavigationTransition::CrossFade
+        );
+        assert!(!vote(Poll::Classic).replaces_history(&Route::Settings {}));
     }
 
     #[test]
-    fn changing_the_filter_neither_animates_nor_grows_history() {
-        let pinned = Route::Notes {
-            filter: Some(NotesFilter::Pinned),
-        };
-
-        assert_eq!(
-            notes().transition_to(&pinned),
-            NavigationTransition::Instant
-        );
-        assert!(notes().replaces_history(&pinned));
+    fn switching_polls_neither_animates_nor_grows_history() {
+        for (from, to) in [
+            (vote(Poll::Classic), vote(Poll::Expanded)),
+            (
+                Route::Results {
+                    poll: Poll::Classic,
+                },
+                Route::Results {
+                    poll: Poll::AnythingGoes,
+                },
+            ),
+            (
+                Route::Duel {
+                    poll: Poll::Expanded,
+                },
+                Route::Duel {
+                    poll: Poll::Classic,
+                },
+            ),
+        ] {
+            assert_eq!(from.transition_to(&to), NavigationTransition::Instant);
+            assert!(from.replaces_history(&to));
+        }
     }
 
     #[test]
-    fn opening_a_note_pushes_and_back_reverses_it() {
-        assert_eq!(
-            notes().transition_to(&detail()),
-            NavigationTransition::Forward
-        );
-        assert_eq!(
-            detail().transition_to(&notes()),
-            NavigationTransition::Backward
-        );
+    fn back_never_returns_to_the_splash() {
+        assert!(Route::Splash {}.replaces_history(&vote(Poll::Classic)));
     }
 
     #[test]
-    fn the_editor_rises_as_a_sheet_from_wherever_it_was_opened() {
-        let editor = Route::EditNote {
-            id: "abc".to_string(),
-        };
-
+    fn polls_spell_their_urls() {
+        assert_eq!(vote(Poll::AnythingGoes).to_string(), "/vote/anything-goes");
         assert_eq!(
-            detail().transition_to(&editor),
-            NavigationTransition::PresentSheet
+            Route::Results {
+                poll: Poll::Expanded
+            }
+            .to_string(),
+            "/results/expanded"
         );
-        assert_eq!(
-            editor.transition_to(&detail()),
-            NavigationTransition::DismissSheet
-        );
-        // Back out of a sheet dismisses downward even when there is no
-        // recorded history to pop to.
-        assert_eq!(editor.transition_back(), NavigationTransition::DismissSheet);
-    }
-
-    #[test]
-    fn the_new_note_sheet_covers_the_list() {
-        assert_eq!(
-            notes().transition_to(&Route::NewNote {}),
-            NavigationTransition::PresentSheet
-        );
-    }
-
-    #[test]
-    fn back_never_returns_to_the_splash_or_sign_in() {
-        // Both would immediately navigate forward again, so the screen after
-        // them takes their place in history instead of stacking on top.
-        assert!(Route::Splash {}.replaces_history(&Route::SignIn {}));
-        assert!(Route::Splash {}.replaces_history(&notes()));
-        assert!(Route::SignIn {}.replaces_history(&notes()));
-
-        // Only from those two. An ordinary visit to the list from a sheet
-        // or a detail page still adds to history.
-        assert!(!detail().replaces_history(&notes()));
     }
 
     #[test]
     fn the_splash_is_the_root_of_the_url_space() {
-        // The auth guard sends signed-out page loads here, and a native
-        // build starts its router here. Both depend on it staying `/`.
         assert_eq!(Route::Splash {}.to_string(), "/");
     }
 }

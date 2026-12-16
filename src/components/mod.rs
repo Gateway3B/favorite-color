@@ -8,7 +8,9 @@
 
 mod auth;
 
-mod notes;
+mod duel;
+
+mod results;
 
 mod settings;
 
@@ -18,8 +20,12 @@ mod shell;
 
 mod updates;
 
+mod vote;
+
 pub use auth::*;
-pub use notes::*;
+pub use duel::*;
+pub use results::*;
 pub use settings::*;
 pub use shell::*;
 pub use updates::*;
+pub use vote::*;

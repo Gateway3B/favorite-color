@@ -12,6 +12,8 @@ mod app;
 
 mod auth;
 
+mod colors;
+
 mod components;
 
 mod data_change;
@@ -21,9 +23,16 @@ mod db;
 #[cfg(feature = "server")]
 mod health;
 
+mod live;
+
 mod server_url;
 
+#[cfg(feature = "server")]
+mod share;
+
 mod state;
+
+mod tally;
 
 mod updater;
 
@@ -120,11 +129,18 @@ fn main() {
             // a refusal written for the user (`api_errors::user_error`) keeps its words.
             .layer(from_fn(api_errors::suppress_server_errors))
             .layer(from_fn(crate::telemetry::request_complete))
+            // Outermost, so it sees the finished HTML of `/` (and nothing
+            // else) and adds the link-preview tags.
+            .layer(from_fn(crate::share::preview_root))
+            .layer(Extension(Arc::clone(&db)))
             // Merged, not layered, and merged last: `Router::layer` only wraps
             // routes registered before it, so probes reaching the app this way
             // skip the session and auth layers entirely. A health check should
             // not allocate a session row or get redirected to sign-in.
-            .merge(crate::health::health_router(Arc::clone(&db)));
+            .merge(crate::health::health_router(Arc::clone(&db)))
+            // Crawlers fetch these with no cookie; like the probes they skip
+            // the session and auth layers.
+            .merge(crate::share::router(Arc::clone(&db)));
 
         Ok(router)
     });

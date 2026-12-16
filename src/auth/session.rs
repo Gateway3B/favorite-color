@@ -28,7 +28,7 @@ impl g3_auth::AuthUser for AppUser {}
 /// sign in or out), and the signed-in user.
 ///
 /// ```ignore
-/// #[post("/api/v1/create_note", crate::StateExtractor { db, session_user, .. }: crate::StateExtractor)]
+/// #[post("/api/v1/save_ballot", crate::StateExtractor { db, session_user, .. }: crate::StateExtractor)]
 /// pub async fn create_note(text: String) -> Result<Note> {
 ///     // `session_user.record_id()` is the owner; never take it from the body.
 /// }
@@ -58,7 +58,7 @@ mod tests {
     /// The same for pages.
     #[test]
     fn the_public_pages_are_exactly_these() {
-        assert_eq!(Route::PUBLIC_PATTERNS, ["/", "/signin"]);
+        assert_eq!(Route::PUBLIC_PATTERNS, ["/"]);
     }
 
     #[test]
@@ -69,7 +69,6 @@ mod tests {
         let guard = AuthGuard::for_routes(Route::Splash {});
         assert_eq!(guard.splash(), "/");
 
-        assert!(guard.allows_signed_out("/signin"));
         assert!(guard.allows_signed_out("/api/v1/is_signed_in"));
         // The client bundle loads before there is a session.
         assert!(guard.allows_signed_out(concat!(
@@ -80,9 +79,9 @@ mod tests {
         assert!(guard.allows_signed_out("/assets/tailwind.css"));
         assert!(guard.allows_signed_out("/favicon.ico"));
 
-        assert!(!guard.allows_signed_out("/notes"));
-        assert!(!guard.allows_signed_out("/api/v1/notes"));
-        assert!(!guard.allows_signed_out("/api/v1/create_note"));
+        assert!(!guard.allows_signed_out("/vote/classic"));
+        assert!(!guard.allows_signed_out("/api/v1/runoff"));
+        assert!(!guard.allows_signed_out("/api/v1/save_ballot"));
         // The catch-all redirect sends unknown paths to the splash, but that
         // doesn't make them public.
         assert!(!guard.allows_signed_out("/no/such/page"));

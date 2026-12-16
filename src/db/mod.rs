@@ -12,17 +12,20 @@
 #[cfg(feature = "server")]
 mod connection;
 
-mod ids;
+mod ballot;
 
-mod note;
+mod duel;
+
+mod ids;
 
 mod user;
 
 mod utils;
 
+pub use ballot::*;
 #[cfg(feature = "server")]
 pub use connection::*;
+pub use duel::*;
 pub use ids::*;
-pub use note::*;
 pub use user::*;
 pub use utils::*;

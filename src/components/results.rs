@@ -1,0 +1,302 @@
+use crate::{
+    app::Route,
+    colors::{Poll, color_name, swatch},
+    components::shared::{ColorDot, LoadFailed},
+    db::runoff_results,
+    live::use_live_votes,
+    tally::{Round, RunoffResult},
+};
+use dioxus::prelude::*;
+use dioxus_icons::lucide::{ChartColumn, ChevronLeft, ChevronRight, Pause, Play, Share2};
+use g3_cache::use_cached;
+use g3_route_transitions::animated_navigate;
+use g3_ui::{
+    Badge, Button, ButtonFill, Card, Color, EmptyState, Item, List, ListLines, ListVariant,
+    Spinner, Stack, Text, TextTone, TextVariant,
+};
+
+/// The instant-runoff results for one poll, live.
+#[component]
+pub fn Results(poll: ReadSignal<Poll>) -> Element {
+    let live = use_live_votes();
+    let result = use_cached(runoff_results, (poll(),));
+
+    let read = result.read();
+    let result = match read.as_ref() {
+        None => return rsx! { Spinner { center: true } },
+        Some(Err(_)) => return rsx! { LoadFailed {} },
+        Some(Ok(result)) => result,
+    };
+
+    if result.ballots == 0 {
+        return rsx! {
+            EmptyState {
+                title: "No ballots yet",
+                icon: rsx! { ChartColumn { size: 40 } },
+                action: rsx! {
+                    Button {
+                        fill: ButtonFill::Outline,
+                        onclick: move |_| animated_navigate(Route::Vote { poll: poll() }),
+                        "Cast the first one"
+                    }
+                },
+                "Results appear here, live, as people vote."
+            }
+        };
+    }
+
+    rsx! {
+        Stack {
+            Winner { result: result.clone(), live: live() }
+            ShareLink { poll: poll() }
+            Rounds { rounds: result.rounds.clone(), ballots: result.ballots }
+            FinalOrder { order: result.order.clone() }
+        }
+    }
+}
+
+#[component]
+fn LiveBadge(live: bool) -> Element {
+    rsx! {
+        if live {
+            Badge { color: Color::Success, "Live" }
+        } else {
+            Badge { color: Color::Neutral, "Reconnecting" }
+        }
+    }
+}
+
+#[component]
+fn Winner(result: RunoffResult, live: bool) -> Element {
+    let ballots = result.ballots;
+    let rounds = result.rounds.len();
+    let ballot_word = if ballots == 1 { "ballot" } else { "ballots" };
+    let round_word = if rounds == 1 { "round" } else { "rounds" };
+    let Some(winner) = result.winner.as_deref().and_then(swatch) else {
+        return rsx! {
+            Card { title: "No winner yet", end: rsx! { LiveBadge { live } },
+                Text { tone: TextTone::Secondary, "{ballots} {ballot_word} cast." }
+            }
+        };
+    };
+    rsx! {
+        Card { end: rsx! { LiveBadge { live } },
+            div {
+                class: "flex min-h-36 flex-col justify-end rounded-2xl p-4",
+                style: "background: {winner.hex}; color: {winner.ink()}; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g3-color-text) 15%, transparent);",
+                span { class: "text-sm font-semibold uppercase tracking-wide opacity-80", "Favorite color" }
+                span { class: "text-4xl font-bold", "{winner.name}" }
+            }
+            Text { tone: TextTone::Secondary,
+                "Won by instant runoff over {rounds} {round_word}, from {ballots} {ballot_word}."
+            }
+        }
+    }
+}
+
+/// The count, one round at a time: who each ballot counts for, and who goes
+/// out. Opens on the final round; play steps through from the first.
+#[component]
+fn Rounds(rounds: ReadSignal<Vec<Round>>, ballots: u32) -> Element {
+    // `None` follows the latest round, so a live update that adds a round
+    // shows it rather than leaving you on an old one.
+    let mut picked = use_signal(|| None::<usize>);
+    let mut playing = use_signal(|| false);
+    let count = rounds.read().len();
+    let at = picked().unwrap_or(count.saturating_sub(1)).min(count - 1);
+
+    use_future(move || async move {
+        if cfg!(feature = "server") {
+            return;
+        }
+        loop {
+            dioxus::timers::sleep(std::time::Duration::from_millis(1400)).await;
+            if !playing() {
+                continue;
+            }
+            let last = rounds.peek().len().saturating_sub(1);
+            match picked() {
+                Some(round) if round < last => picked.set(Some(round + 1)),
+                _ => {
+                    playing.set(false);
+                    picked.set(None);
+                }
+            }
+        }
+    });
+
+    let rounds_read = rounds.read();
+    let round = &rounds_read[at];
+    let live: u32 = round.tallies.iter().map(|(_, n)| n).sum();
+    let top = round.tallies.first().map_or(1, |(_, n)| (*n).max(1));
+
+    rsx! {
+        Card {
+            title: "Round {at + 1} of {count}",
+            end: rsx! {
+                div { class: "flex items-center gap-1",
+                    Button {
+                        fill: ButtonFill::Clear,
+                        aria_label: "Previous round",
+                        disabled: at == 0,
+                        onclick: move |_| {
+                            playing.set(false);
+                            picked.set(Some(at.saturating_sub(1)));
+                        },
+                        ChevronLeft { size: 20 }
+                    }
+                    Button {
+                        fill: ButtonFill::Clear,
+                        aria_label: if playing() { "Pause" } else { "Play the count" },
+                        disabled: count < 2,
+                        onclick: move |_| {
+                            if playing() {
+                                playing.set(false);
+                            } else {
+                                picked.set(Some(0));
+                                playing.set(true);
+                            }
+                        },
+                        if playing() { Pause { size: 20 } } else { Play { size: 20 } }
+                    }
+                    Button {
+                        fill: ButtonFill::Clear,
+                        aria_label: "Next round",
+                        disabled: at + 1 >= count,
+                        onclick: move |_| {
+                            playing.set(false);
+                            picked.set(if at + 2 >= count { None } else { Some(at + 1) });
+                        },
+                        ChevronRight { size: 20 }
+                    }
+                }
+            },
+            Stack {
+                for (slug, votes) in round.tallies.iter().filter(|(_, n)| *n > 0) {
+                    Bar {
+                        key: "{slug}",
+                        slug: slug.clone(),
+                        votes: *votes,
+                        share: if live > 0 { *votes as f64 / live as f64 } else { 0.0 },
+                        width: *votes as f64 / top as f64,
+                        out: round.eliminated.contains(slug),
+                    }
+                }
+                Text { variant: TextVariant::Caption, tone: TextTone::Tertiary,
+                    {round_note(round, ballots, live)}
+                }
+            }
+        }
+    }
+}
+
+fn round_note(round: &Round, ballots: u32, live: u32) -> String {
+    let need = live / 2 + 1;
+    let mut note = format!("{live} of {ballots} ballots still counting; {need} wins.");
+    if round.exhausted > 0 {
+        note.push_str(&format!(" {} ran out of colors.", round.exhausted));
+    }
+    let silent = round
+        .eliminated
+        .iter()
+        .filter(|slug| !round.tallies.iter().any(|(s, n)| s == *slug && *n > 0))
+        .count();
+    if silent > 0 {
+        note.push_str(&format!(" {silent} with no votes go out."));
+    }
+    note
+}
+
+#[component]
+fn Bar(slug: String, votes: u32, share: f64, width: f64, out: bool) -> Element {
+    let hex = swatch(&slug).map_or("transparent", |swatch| swatch.hex);
+    let percent = (share * 100.0).round();
+    let width = (width * 100.0).max(2.0);
+    let opacity = if out { "0.45" } else { "1" };
+    rsx! {
+        div { class: "flex flex-col gap-1", style: "opacity: {opacity};",
+            div { class: "flex items-center justify-between gap-2",
+                span { class: "flex items-center gap-2",
+                    ColorDot { slug: slug.clone(), size: 18 }
+                    Text { "{color_name(&slug)}" }
+                    if out {
+                        Badge { color: Color::Danger, "Out" }
+                    }
+                }
+                Text { tone: TextTone::Secondary, "{votes} · {percent}%" }
+            }
+            div {
+                class: "h-3 rounded-full transition-all duration-500",
+                style: "width: {width}%; background: {hex}; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--g3-color-text) 18%, transparent);",
+            }
+        }
+    }
+}
+
+/// The runoff's full order: the winner, then the rest in reverse order of
+/// elimination.
+#[component]
+fn FinalOrder(order: Vec<String>) -> Element {
+    rsx! {
+        Card { title: "Final order",
+            List { variant: ListVariant::EdgeToEdge, lines: ListLines::Inset,
+                for (at, slug) in order.iter().enumerate() {
+                    Item {
+                        key: "{slug}",
+                        start: rsx! {
+                            Text { tone: TextTone::Secondary, "{at + 1}" }
+                            ColorDot { slug: slug.clone() }
+                        },
+                        label: color_name(slug).to_string(),
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Copies a link whose preview (in Discord and the like) is these results,
+/// drawn fresh: see src/share.rs.
+#[component]
+fn ShareLink(poll: Poll) -> Element {
+    #[cfg(any(
+        all(feature = "web", target_arch = "wasm32"),
+        target_os = "android",
+        target_os = "ios"
+    ))]
+    let plugins = use_context::<g3_native_plugins::NativePlugins>();
+    let toast = g3_ui::use_toast();
+
+    let copy = move |_| async move {
+        // In a browser the page's own origin; in the apps, the server's.
+        let origin = match dioxus::document::eval("return window.location.origin").await {
+            Ok(value) if !cfg!(feature = "mobile") => {
+                value.as_str().unwrap_or_default().to_string()
+            }
+            _ => dioxus::fullstack::get_server_url().to_string(),
+        };
+        let link = format!("{}/share/{poll}", origin.trim_end_matches('/'));
+        cfg_if::cfg_if! { if #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))] {
+            match plugins.clipboard.copy_to_clipboard(link).await {
+                Ok(()) => {
+                    toast.success("Link copied. Its preview shows the latest results.");
+                }
+                Err(error) => {
+                    toast.error(format!("Could not copy the link: {error}"));
+                }
+            }
+        } else {
+            let _ = (link, toast);
+        }}
+    };
+
+    rsx! {
+        Button {
+            fill: ButtonFill::Outline,
+            expand: g3_ui::ButtonExpand::Block,
+            start: rsx! { Share2 { size: 18 } },
+            onclick: copy,
+            "Copy share link"
+        }
+    }
+}

@@ -1,21 +1,22 @@
 use crate::{
     app::Route,
-    auth::{delete_account, sign_out},
+    auth::delete_account,
     components::{
         AppUpdates,
         shared::{confirm_destructive, error_message},
     },
+    data_change::DataChange,
     db::{AppearanceMode, ColorScheme},
     state::AppState,
 };
 use dioxus::prelude::*;
-use dioxus_icons::lucide::{ClipboardCopy, ExternalLink, FileText, Share2, Shield};
+use dioxus_icons::lucide::{FileText, Shield};
 use g3_ui::{
-    Button, ButtonExpand, ButtonFill, Card, Color, Item, ItemDetail, List, ListLines, ListVariant,
+    Button, ButtonExpand, ButtonFill, Card, Color, Item, List, ListLines, ListVariant,
     SegmentButton, SegmentGroup, Stack, Text, TextTone, use_alert, use_toast,
 };
 
-/// Appearance, native-plugin demos, the account, and app updates.
+/// Appearance, your votes, and app updates.
 ///
 /// The appearance controls are the interesting part: they drive both g3-ui's
 /// component mode and g3-route-transitions' motion language from one place
@@ -26,7 +27,6 @@ pub fn Settings() -> Element {
     rsx! {
         Stack {
             Appearance {}
-            NativePluginDemos {}
             Account {}
             // Empty outside the sideloaded build.
             AppUpdates {}
@@ -35,8 +35,8 @@ pub fn Settings() -> Element {
     }
 }
 
-/// Split out so a theme change re-renders these controls, not the account
-/// card and the plugin demos beside them.
+/// Split out so a theme change re-renders these controls, not the votes
+/// card beside them.
 ///
 /// Both groups show `AppState`'s own signals and only report a pick
 /// (`defer_selection`): `set_appearance` applies and saves it, so there is no
@@ -96,6 +96,8 @@ fn Appearance() -> Element {
     }
 }
 
+/// Your votes live on a guest account tied to this browser's cookie. Erasing
+/// them deletes that account; the next visit starts a fresh one.
 #[component]
 fn Account() -> Element {
     let mut app_state = use_context::<AppState>();
@@ -103,36 +105,12 @@ fn Account() -> Element {
     let toast = use_toast();
     let alerts = use_alert();
 
-    let sign_out_clicked = move |_| async move {
+    let erase_clicked = move |_| async move {
         if !confirm_destructive(
             alerts,
-            "Sign out?",
-            "This guest account and its notes will not be recoverable.",
-            "Sign out",
-        )
-        .await
-        {
-            return;
-        }
-        // On a failure the session is still live, and the splash would only
-        // send the user straight back into the app, so say so and stay.
-        if let Err(error) = sign_out().await {
-            toast.error(format!("Could not sign out: {}", error_message(&error)));
-            return;
-        }
-        // Clearing `user` before navigating, so no screen renders for a
-        // frame against an account the server has already forgotten. The
-        // splash then re-asks and routes onward.
-        app_state.user.set(None);
-        navigator.push(Route::Splash {});
-    };
-
-    let delete_clicked = move |_| async move {
-        if !confirm_destructive(
-            alerts,
-            "Delete your account?",
-            "Your account and every note in it are removed for good. This cannot be undone.",
-            "Delete account",
+            "Erase your votes?",
+            "Your ballots and head-to-head picks are removed from every poll. This cannot be undone.",
+            "Erase votes",
         )
         .await
         {
@@ -150,44 +128,36 @@ fn Account() -> Element {
                     );
                 }
                 app_state.user.set(None);
-                toast.show("Account deleted.");
-                // `replace`: the page this entry points at belonged to an
-                // account that no longer exists.
+                app_state.changed(DataChange::MyBallot);
+                app_state.changed(DataChange::Votes);
+                toast.show("Your votes were erased.");
+                // The splash signs in a fresh guest.
                 navigator.replace(Route::Splash {});
             }
             Err(error) => {
                 toast.error(format!(
-                    "Could not delete the account: {}",
+                    "Could not erase your votes: {}",
                     error_message(&error)
                 ));
             }
         }
     };
 
-    let user = app_state.user.read();
-    let handle = user
-        .as_ref()
-        .map(|user| user.handle.as_str())
-        .unwrap_or_default();
-
     rsx! {
-        Card { title: "Account",
-            List { variant: ListVariant::EdgeToEdge, lines: ListLines::Inset,
-                Item { label: "Signed in as", metadata: handle }
-                Item {
-                    label: "Sign out",
-                    detail: ItemDetail::Hide,
-                    onclick: sign_out_clicked,
+        Card { title: "Your votes",
+            Stack {
+                Text { tone: TextTone::Secondary,
+                    "Your ballots are remembered in this browser, so you can come back and change "
+                    "them. Each browser gets one ballot per poll."
+                }
+                Button {
+                    fill: ButtonFill::Outline,
+                    color: Color::Danger,
+                    expand: ButtonExpand::Block,
+                    onclick: erase_clicked,
+                    "Erase my votes"
                 }
             }
-        }
-
-        Button {
-            fill: ButtonFill::Outline,
-            color: Color::Danger,
-            expand: ButtonExpand::Block,
-            onclick: delete_clicked,
-            "Delete account"
         }
     }
 }
@@ -278,92 +248,5 @@ mod tests {
             legal_link(Some(" https://example.com/privacy ")),
             Some("https://example.com/privacy")
         );
-    }
-}
-
-/// Exercises g3-native-plugins.
-///
-/// Note what is and is not gated. The `use_context` line and the plugin calls
-/// are behind `cfg`, because `NativePlugins` only exists on targets that have
-/// a client — the server build is an ordinary host binary. **The rendered
-/// tree is not gated**, and must not be: the server renders the HTML the WASM
-/// then hydrates, so a tree that differs between the two breaks hydration in
-/// ways that surface as unrelated event handlers going dead. Gate the call,
-/// never the markup.
-///
-/// Within the client targets nothing is gated, because a plugin with no
-/// implementation for the current platform compiles to an inert no-op rather
-/// than a build error. "Compiles everywhere" is not "works everywhere",
-/// though: check the table in docs/native-plugins.md before relying on one.
-#[component]
-fn NativePluginDemos() -> Element {
-    #[cfg(any(
-        all(feature = "web", target_arch = "wasm32"),
-        target_os = "android",
-        target_os = "ios"
-    ))]
-    let toast = use_toast();
-
-    #[cfg(any(
-        all(feature = "web", target_arch = "wasm32"),
-        target_os = "android",
-        target_os = "ios"
-    ))]
-    let plugins = use_context::<g3_native_plugins::NativePlugins>();
-
-    rsx! {
-        Card { title: "Native plugins",
-            Text { tone: TextTone::Secondary, "The same calls on web, Android, and iOS." }
-            List { variant: ListVariant::EdgeToEdge, lines: ListLines::Inset,
-                Item {
-                    start: rsx! { ClipboardCopy { size: 20 } },
-                    label: "Copy text",
-                    description: "To the system clipboard",
-                    detail: ItemDetail::Hide,
-                    onclick: move |_| {
-                        cfg_if::cfg_if! { if #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))] {
-                            let clipboard = plugins.clipboard;
-                            spawn(async move {
-                                match clipboard.copy_to_clipboard("Sent from the g3 stack".to_string()).await {
-                                    Ok(()) => { toast.success("Copied to clipboard."); }
-                                    Err(error) => { toast.error(format!("Clipboard unavailable: {error}")); }
-                                }
-                            });
-                        }}
-                    },
-                }
-                Item {
-                    start: rsx! { Share2 { size: 20 } },
-                    label: "Share",
-                    description: "Opens the share sheet",
-                    detail: ItemDetail::Hide,
-                    onclick: move |_| {
-                        cfg_if::cfg_if! { if #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))] {
-                            // Browsers without Web Share return an error rather
-                            // than doing nothing, so the app can say so.
-                            let clipboard = plugins.clipboard;
-                            spawn(async move {
-                                if let Err(error) = clipboard.share("Built on the g3 stack".to_string()).await {
-                                    toast.error(format!("Sharing unavailable here: {error}"));
-                                }
-                            });
-                        }}
-                    },
-                }
-                Item {
-                    start: rsx! { ExternalLink { size: 20 } },
-                    label: "Open the Dioxus docs",
-                    description: "In the system browser",
-                    detail: ItemDetail::Hide,
-                    onclick: move |_| {
-                        cfg_if::cfg_if! { if #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))] {
-                            if let Err(error) = plugins.external_url.open("https://dioxuslabs.com/learn/0.7/") {
-                                toast.error(format!("Could not open the browser: {error}"));
-                            }
-                        }}
-                    },
-                }
-            }
-        }
     }
 }

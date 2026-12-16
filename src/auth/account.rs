@@ -15,7 +15,8 @@ use dioxus::prelude::*;
 #[cfg(any(feature = "server", test))]
 const DELETE_ACCOUNT_QUERY: &str = r#"
 BEGIN TRANSACTION;
-DELETE note WHERE owner = $user;
+DELETE ballot WHERE owner = $user;
+DELETE duel WHERE owner = $user;
 DELETE $user;
 COMMIT TRANSACTION;
 "#;
@@ -75,8 +76,8 @@ mod tests {
             .find("DELETE $user")
             .expect("deletes the user");
         let note = DELETE_ACCOUNT_QUERY
-            .find("DELETE note")
-            .expect("deletes notes");
+            .find("DELETE ballot")
+            .expect("deletes ballots");
         assert!(note < user);
     }
 }
