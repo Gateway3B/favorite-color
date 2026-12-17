@@ -58,7 +58,8 @@ test("a friend joins a group from its invite link", async ({ browser }) => {
   const sam = await (await browser.newContext()).newPage();
   await sam.goto(`/join/${code}`);
   await sam.getByRole("button", { name: "Join Smoke test club" }).click();
-  await expect(sam).toHaveURL(new RegExp(`group=${code}`));
+  // Joining lands on the ballot.
+  await expect(sam).toHaveURL(/\/vote\//);
 });
 
 test("links unfurl with the latest results", async ({ request }) => {

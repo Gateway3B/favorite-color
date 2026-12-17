@@ -238,8 +238,17 @@ pub fn Join(code: ReadSignal<String>) -> Element {
         match result {
             Ok(group) => {
                 app_state.changed(DataChange::Groups);
-                toast.success(format!("You're in {}.", group.name));
-                animated_navigate(results_of(&group.code)).await;
+                // Straight to the ballot: someone joining from an invite has
+                // usually not voted yet, and the group's results are one tap
+                // away on Results once they have.
+                toast.success(format!(
+                    "You're in {}. Cast your ballot, then compare on Results.",
+                    group.name
+                ));
+                animated_navigate(Route::Vote {
+                    poll: Poll::Classic,
+                })
+                .await;
             }
             Err(error) => {
                 toast.error(format!("Could not join: {}", error_message(&error)));

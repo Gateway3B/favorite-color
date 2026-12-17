@@ -39,9 +39,14 @@ pub fn announce_vote() {
 pub async fn live_votes() -> Result<ServerEvents<VotesChanged>> {
     let mut changes = channel().subscribe();
     Ok(ServerEvents::new(move |mut tx| async move {
-        // Changes before the subscription are already in what the screen
-        // fetched; only later ones matter.
-        changes.mark_unchanged();
+        // A hello first, at once. A proxy may hold the response headers until
+        // the first byte of the body: Cloudflare does, so without this the
+        // stream sat unconnected until the first vote or the 15 s keep-alive.
+        // The screen fetched fresh data just now, so the client ignores it.
+        let version = *changes.borrow_and_update();
+        if tx.send(VotesChanged { version }).await.is_err() {
+            return;
+        }
         while changes.changed().await.is_ok() {
             let version = *changes.borrow_and_update();
             if tx.send(VotesChanged { version }).await.is_err() {
@@ -73,8 +78,12 @@ pub fn use_live_votes() -> ReadSignal<bool> {
                     crate::data_change::invalidate(crate::data_change::DataChange::Votes);
                 }
                 first = false;
+                // The first event is the server's hello (see `live_votes`).
+                let mut hello = true;
                 while let Some(Ok(_)) = events.recv().await {
-                    crate::data_change::invalidate(crate::data_change::DataChange::Votes);
+                    if !std::mem::take(&mut hello) {
+                        crate::data_change::invalidate(crate::data_change::DataChange::Votes);
+                    }
                 }
             }
             connected.set(false);
