@@ -56,8 +56,7 @@ use crate::app::Route;
 use crate::auth::AppUser;
 use crate::db::init_db_connection;
 
-#[cfg(debug_assertions)]
-use crate::db::sync_dev_schema;
+use crate::db::sync_schema;
 
 pub use crate::auth::StateExtractor;
 
@@ -81,13 +80,18 @@ fn main() {
         );
 
         // Debug builds keep the running database in step with
-        // `database/schema` on every boot. Release builds deliberately do
-        // not: a production schema change should be a reviewed rollout, not
-        // a side effect of a deploy. See database/README.md.
-        #[cfg(debug_assertions)]
-        sync_dev_schema()
-            .await
-            .expect("Failed to synchronize the development database schema.");
+        // `database/schema` on every boot. Release builds do only when
+        // `SURREALDB_SYNC_SCHEMA=true` (compose.production.yml sets it for a
+        // self-hosted database); otherwise a production schema change is a
+        // reviewed rollout, not a side effect of a deploy. See
+        // database/README.md.
+        let sync_on_boot = cfg!(debug_assertions)
+            || std::env::var("SURREALDB_SYNC_SCHEMA").is_ok_and(|value| value == "true");
+        if sync_on_boot {
+            sync_schema()
+                .await
+                .expect("Failed to apply database/schema to SurrealDB.");
+        }
 
         // Secure outside debug builds: production is served over HTTPS, and a
         // session cookie must never ride along on a plain-HTTP request.

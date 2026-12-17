@@ -107,6 +107,7 @@ fn ShareLink(poll: Poll, group: Option<String>) -> Element {
             "Copy share link",
         ),
     };
+
     rsx! {
         Button {
             fill: ButtonFill::Outline,
@@ -142,6 +143,7 @@ fn Winner(result: RunoffResult, live: bool) -> Element {
             }
         };
     };
+
     rsx! {
         Card { end: rsx! { LiveBadge { live } },
             div {
@@ -294,6 +296,7 @@ fn Bar(slug: String, votes: u32, share: f64, width: f64, out: bool) -> Element {
     let percent = (share * 100.0).round();
     let width = (width * 100.0).max(2.0);
     let opacity = if out { "0.45" } else { "1" };
+
     rsx! {
         div { class: "flex flex-col gap-1", style: "opacity: {opacity};",
             div { class: "flex items-center justify-between gap-2",

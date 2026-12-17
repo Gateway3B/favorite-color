@@ -232,8 +232,11 @@ pub fn render(poll: Poll, result: &RunoffResult) -> Vec<u8> {
 /// The site's public address as the crawler reached it. `PUBLIC_URL`
 /// overrides, for a proxy that rewrites the host.
 fn origin(headers: &HeaderMap) -> String {
-    if let Ok(url) = std::env::var("PUBLIC_URL") {
-        return url.trim_end_matches('/').to_string();
+    // Set but empty (the compose default) means "not set".
+    if let Ok(url) = std::env::var("PUBLIC_URL")
+        && !url.trim().is_empty()
+    {
+        return url.trim().trim_end_matches('/').to_string();
     }
     // A proxy in front (the dev server's, a tunnel) names the host people
     // used in `X-Forwarded-Host`; `Host` is then the proxy's own hop.

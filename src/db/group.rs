@@ -21,7 +21,7 @@ pub struct GroupSummary {
 
 pub const GROUP_NAME_MAX: usize = 40;
 
-/// Letters and digits with the look-alikes (0/O, 1/I/L) left out, so a code
+/// Letters and digits without the easily confused ones (0/O, 1/I/L), so a code
 /// read aloud or off a screen goes in right the first time.
 #[cfg_attr(
     not(feature = "server"),
@@ -256,7 +256,7 @@ mod tests {
     }
 
     #[test]
-    fn the_code_alphabet_has_no_look_alikes() {
+    fn the_code_alphabet_leaves_out_confusable_characters() {
         for c in [b'0', b'O', b'1', b'I', b'L'] {
             assert!(!CODE_ALPHABET.contains(&c));
         }

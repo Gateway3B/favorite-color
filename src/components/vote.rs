@@ -110,6 +110,7 @@ pub fn Vote(poll: ReadSignal<Poll>) -> Element {
 #[component]
 fn Ranking(mut draft: Signal<Vec<String>>, mut dirty: Signal<bool>) -> Element {
     let ranking = draft.read();
+
     rsx! {
         Card {
             title: "Your ranking",
@@ -242,6 +243,7 @@ fn Palette(
     on_toggle: Callback<&'static str>,
 ) -> Element {
     let ranking = draft.read();
+
     rsx! {
         // As many 7rem tiles as fit: three on a phone, more on a wide screen.
         Grid { columns: GridColumns::Fit(7.0),
@@ -272,6 +274,7 @@ fn Tile(swatch: Swatch, rank: Option<usize>, on_toggle: Callback<&'static str>) 
     } else {
         "inset 0 0 0 1px color-mix(in srgb, var(--g3-color-text) 15%, transparent)".to_string()
     };
+
     rsx! {
         button {
             r#type: "button",

@@ -1,4 +1,3 @@
-#[cfg(debug_assertions)]
 use surrealdb::engine::any::connect;
 use surrealdb::{
     Surreal,
@@ -6,11 +5,10 @@ use surrealdb::{
     opt::auth::Root,
 };
 
-// Compiles every `.surql` file under `database/schema` into the binary, so a
-// debug build can apply the schema at startup without the files being on disk
-// next to it. Expands to the `embedded_schema` module used at the bottom of
-// this file.
-#[cfg(debug_assertions)]
+// Compiles every `.surql` file under `database/schema` into the binary, so the
+// server can apply the schema at startup without the files being on disk next
+// to it. Expands to the `embedded_schema` module used at the bottom of this
+// file.
 surrealkit::embed_schema!("database/schema");
 
 fn env(key: &str) -> String {
@@ -63,13 +61,13 @@ pub async fn init_db_connection() -> anyhow::Result<Surreal<Client>> {
 
 /// Applies `database/schema` to the running database.
 ///
-/// Debug builds only, and called from `main` on every boot: editing a
-/// `.surql` file and restarting `dx serve` is the whole local schema
-/// workflow. Production goes through `surrealkit rollout` instead, so that a
-/// destructive change is something a person approved rather than something a
-/// deploy did on its way past. See database/README.md.
-#[cfg(debug_assertions)]
-pub async fn sync_dev_schema() -> anyhow::Result<()> {
+/// Called from `main` on every boot of a debug build: editing a `.surql` file
+/// and restarting `dx serve` is the whole local schema workflow. A release
+/// build calls it only with `SURREALDB_SYNC_SCHEMA=true`, the simple path for
+/// a self-hosted server whose database belongs to this app alone; a shared or
+/// reviewed production database goes through `surrealkit rollout` instead.
+/// See database/README.md.
+pub async fn sync_schema() -> anyhow::Result<()> {
     let db = connect(any_connector_endpoint(&surrealdb_host())).await?;
     authenticate(&db).await?;
     db.use_ns(env("SURREALDB_NAMESPACE"))

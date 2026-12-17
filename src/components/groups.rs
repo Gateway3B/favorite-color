@@ -201,6 +201,7 @@ fn NewGroup() -> Element {
 #[component]
 fn JoinWithCode() -> Element {
     let code = use_signal(String::new);
+
     rsx! {
         Card { title: "Have a code?",
             Stack {

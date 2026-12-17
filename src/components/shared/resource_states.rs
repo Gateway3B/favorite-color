@@ -1,5 +1,6 @@
 use dioxus::prelude::*;
 use dioxus_icons::lucide::CircleAlert;
+use g3_route_transitions::animated_navigate;
 use g3_ui::{Color, EmptyState};
 
 /// What a screen shows in place of data it could not load. The server's own
@@ -30,7 +31,7 @@ pub fn MembersOnly(error: String, to_everyone: crate::app::Route) -> Element {
             action: rsx! {
                 g3_ui::Button {
                     fill: g3_ui::ButtonFill::Outline,
-                    onclick: move |_| g3_route_transitions::animated_navigate(to_everyone.clone()),
+                    onclick: move |_| animated_navigate(to_everyone.clone()),
                     "See everyone's results"
                 }
             },

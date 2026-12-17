@@ -1,0 +1,65 @@
+# Self-hosting: the app and its own SurrealDB on one machine.
+#
+#   cp .env.production.template .env.production   # then set the password
+#   docker compose -f compose.production.yml --env-file .env.production up -d
+#
+# The app listens on 127.0.0.1:${APP_PORT}. Put HTTPS in front of it (a
+# reverse proxy or a Cloudflare tunnel): the session cookie, which is each
+# voter's identity, is marked Secure in release builds, so over plain HTTP
+# every page load would be a new voter. The image is published by
+# .github/workflows/image.yml on every push to main.
+services:
+  app:
+    image: ghcr.io/gateway3b/favorite-color:${APP_TAG:-latest}
+    container_name: favorite-color
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    environment:
+      SURREALDB_HOST: ws://db:8000
+      SURREALDB_USER: ${SURREALDB_USER:-root}
+      SURREALDB_PASSWORD: ${SURREALDB_PASSWORD:?Set SURREALDB_PASSWORD in .env.production}
+      SURREALDB_NAMESPACE: favorite-color
+      SURREALDB_NAME: production
+      # This database belongs to this app alone, so the schema in the image is
+      # applied at startup instead of through reviewed rollouts.
+      SURREALDB_SYNC_SCHEMA: "true"
+      # The address people use, for link previews (Discord, Slack). Only needed
+      # when the proxy rewrites the Host header.
+      PUBLIC_URL: ${PUBLIC_URL:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db-init:
+    image: busybox:1.37
+    user: "0:0"
+    command: ["chown", "-R", "65532:65532", "/data"]
+    volumes:
+      - db-data:/data
+    restart: "no"
+
+  db:
+    image: surrealdb/surrealdb:v4.0.1
+    container_name: favorite-color-db
+    restart: unless-stopped
+    # Not published: only the app reaches it, over the compose network.
+    command:
+      - start
+      - "--user=${SURREALDB_USER:-root}"
+      - "--pass=${SURREALDB_PASSWORD:?Set SURREALDB_PASSWORD in .env.production}"
+      - surrealkv:///data/surrealkv
+    volumes:
+      - db-data:/data
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "/surreal", "isready", "--endpoint", "http://127.0.0.1:8000"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  db-data:

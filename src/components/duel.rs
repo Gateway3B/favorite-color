@@ -132,6 +132,7 @@ fn Contender(slug: String, disabled: bool, on_pick: EventHandler<()>) -> Element
     let Some(swatch) = swatch(&slug) else {
         return rsx! {};
     };
+
     rsx! {
         button {
             r#type: "button",

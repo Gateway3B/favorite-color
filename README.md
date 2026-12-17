@@ -31,4 +31,22 @@ just db-up
 just dev            # http://localhost:8080
 ```
 
+## Deploy (self-hosted, web)
+
+Every push to `main` publishes `ghcr.io/gateway3b/favorite-color`
+(`.github/workflows/image.yml`). On the server:
+
+```bash
+curl -O https://raw.githubusercontent.com/Gateway3B/favorite-color/main/compose.production.yml
+curl -o .env.production https://raw.githubusercontent.com/Gateway3B/favorite-color/main/.env.production.template
+# set SURREALDB_PASSWORD (and APP_PORT / PUBLIC_URL) in .env.production
+docker compose -f compose.production.yml --env-file .env.production up -d
+```
+
+The app listens on `127.0.0.1:$APP_PORT` (8080 by default) with its own
+SurrealDB beside it; the schema is applied at startup. Serve it over HTTPS
+(reverse proxy or Cloudflare tunnel): voter cookies are Secure, so plain HTTP
+would treat every visit as a new voter. To update, run `pull` and then
+`up -d` with the same two flags.
+
 The stack's own documentation is in `docs/` and `AGENTS.md`.

@@ -38,7 +38,10 @@ test("a visitor can vote, see the results and judge a pair", async ({ page }) =>
 
   // --- Head to head ---------------------------------------------------------
   await page.getByRole("button", { name: "Head to Head" }).first().click();
-  await page.getByRole("button", { name: /^Pick / }).first().click();
+  await page
+    .getByRole("button", { name: /^Pick / })
+    .first()
+    .click();
   await expect(page.getByText(/1 of \d+ pairs judged/)).toBeVisible();
 
   expectCleanHydration();

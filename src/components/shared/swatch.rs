@@ -9,6 +9,7 @@ use dioxus::prelude::*;
 #[component]
 pub fn ColorDot(slug: String, #[props(default = 28)] size: u32) -> Element {
     let hex = swatch(&slug).map_or("transparent", |swatch| swatch.hex);
+
     rsx! {
         span {
             class: "inline-block shrink-0 rounded-lg",

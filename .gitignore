@@ -16,6 +16,7 @@ assets/tailwind.css
 # Secrets. Only the templates are committed.
 .env
 .env.local
+.env.production
 .env.surrealkit.*
 
 # Test output
@@ -34,6 +35,7 @@ assets/tailwind.css
 !.editorconfig
 !.env.template
 !.env.surrealkit.template
+!.env.production.template
 !.env.template.liquid
 !.env.surrealkit.template.liquid
 !.github/
