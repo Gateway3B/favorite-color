@@ -118,7 +118,7 @@ origin. The host's encrypted key-value store
   anything the server renders, narrow it to android/ios first.
 - **Plugins in a `#[host]` function:** every plugin handle has a public
   `new()`, so host code holds one directly (on one thread if it is not
-  `Send`). `NativePlugins` is for components.
+  `Send`), as components do.
 - **Downloads:** a WebView ignores blob download links; share the file instead.
 - **Data moves:** what a native build kept natively but the page now keeps in
   browser storage (progress, caches) starts empty the first time an install

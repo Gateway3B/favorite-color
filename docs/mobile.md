@@ -115,25 +115,32 @@ can open the app on that note. Three pieces:
    ```
 
 2. **Prove you own it.** Serve `/.well-known/apple-app-site-association` and
-   `/.well-known/assetlinks.json` from that domain. `g3-native-plugins` has a
-   macro for each; add them to the server build. The auth guard already lets
-   `/.well-known/` through without a session:
+   `/.well-known/assetlinks.json` from that domain. `g3-native-plugins`
+   builds each file, and with its `axum` feature mounts it as a router. Turn
+   that feature on in the server build only (`server = [..,
+   "g3-native-plugins/axum"]`), then merge the routers in `src/main.rs` beside
+   the health and share routers, which skip the session layers too. The auth
+   guard already lets `/.well-known/` through without a session:
 
    ```rust
-   g3_native_plugins::ios_app_site_association_route! {
-       team_id: "TEAMID",
-       bundle_id: "net.gateway3.favoritecolor",
-       paths: ["/notes/*"],
-   }
-   g3_native_plugins::android_asset_links_route! {
-       package_name: "net.gateway3.favoritecolor",
-       sha256_cert_fingerprints: ["AA:BB:.."],
-   }
+   use g3_native_plugins::deep_links::{AndroidAssetLinks, AppleAppSiteAssociation};
+
+   let apple = AppleAppSiteAssociation::new(
+       "TEAMID",
+       "net.gateway3.favoritecolor",
+       ["/notes/*"],
+   )
+   .to_file();
+   let android =
+       AndroidAssetLinks::new("net.gateway3.favoritecolor", ["AA:BB:.."]).to_file();
+   let router = router
+       .merge(apple.router())
+       .merge(android.router());
    ```
 
 3. **Receive the URL.** Enable the `deep-links` feature, call
    `DeepLinks::new().prepare()` in `main` before launch, and loop on
-   `plugins.deep_links.next_link().await` somewhere that can navigate. The
+   `DeepLinks::new().next_link().await` somewhere that can navigate. The
    crate README covers the cold-start and Android launch-mode details.
 
 ---

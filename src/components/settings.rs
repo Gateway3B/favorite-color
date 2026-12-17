@@ -11,6 +11,7 @@ use crate::{
 };
 use dioxus::prelude::*;
 use dioxus_icons::lucide::{FileText, Shield};
+use g3_native_plugins::ExternalUrl;
 use g3_ui::{
     Button, ButtonExpand, ButtonFill, Card, Color, Item, List, ListLines, ListVariant,
     SegmentButton, SegmentGroup, Stack, Text, TextTone, use_alert, use_toast,
@@ -178,22 +179,10 @@ fn legal_link(url: Option<&'static str>) -> Option<&'static str> {
 /// Links to the privacy policy and terms, each shown when configured.
 ///
 /// Both builds read the same compile-time values, so the server and the
-/// hydrating client agree on whether a row exists; only the open is gated.
+/// hydrating client agree on whether a row exists.
 #[component]
 fn Legal() -> Element {
-    #[cfg(any(
-        all(feature = "web", target_arch = "wasm32"),
-        target_os = "android",
-        target_os = "ios"
-    ))]
     let toast = use_toast();
-
-    #[cfg(any(
-        all(feature = "web", target_arch = "wasm32"),
-        target_os = "android",
-        target_os = "ios"
-    ))]
-    let plugins = use_context::<g3_native_plugins::NativePlugins>();
 
     let privacy = legal_link(PRIVACY_POLICY_URL);
     let terms = legal_link(TERMS_URL);
@@ -204,13 +193,9 @@ fn Legal() -> Element {
     // In the system browser, not the app's webview: a page there would
     // replace the app, with no way back.
     let open = move |url: &'static str| {
-        cfg_if::cfg_if! { if #[cfg(any(all(feature = "web", target_arch = "wasm32"), target_os = "android", target_os = "ios"))] {
-            if let Err(error) = plugins.external_url.open(url) {
-                toast.error(format!("Could not open the browser: {error}"));
-            }
-        } else {
-            let _ = url;
-        }}
+        if let Err(error) = ExternalUrl::new().open(url) {
+            toast.error(format!("Could not open the browser: {error}"));
+        }
     };
 
     rsx! {
