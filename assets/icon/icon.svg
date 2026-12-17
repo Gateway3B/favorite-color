@@ -13,7 +13,7 @@
   </defs>
   <rect width="1024" height="1024" fill="url(#ground)"/>
   <g transform="translate(512 512) scale(7) translate(-64 -64)">
-    <rect x="24" y="28" width="80" height="20" rx="10" fill="#e0242f"/>
+    <rect x="24" y="28" width="80" height="20" rx="10" fill="#2e9e44"/>
     <rect x="24" y="54" width="62" height="20" rx="10" fill="#fadb14"/>
     <rect x="24" y="80" width="44" height="20" rx="10" fill="#2f6fe6"/>
   </g>

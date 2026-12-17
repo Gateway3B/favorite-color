@@ -11,7 +11,6 @@
 services:
   app:
     image: ghcr.io/gateway3b/favorite-color:${APP_TAG:-latest}
-    container_name: favorite-color
     restart: unless-stopped
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
@@ -41,7 +40,6 @@ services:
 
   db:
     image: surrealdb/surrealdb:v4.0.1
-    container_name: favorite-color-db
     restart: unless-stopped
     # Not published: only the app reaches it, over the compose network.
     command:

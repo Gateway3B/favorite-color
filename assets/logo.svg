@@ -5,9 +5,9 @@
       <stop offset="1" stop-color="#e0479b"/>
     </linearGradient>
   </defs>
-  <!-- A ranked ballot: first, second, third, in three of the poll's colors. -->
+  <!-- A ranked ballot: first, second, third, green on top. -->
   <rect x="2" y="2" width="124" height="124" rx="30" fill="#1a1230" stroke="url(#edge)" stroke-width="4"/>
-  <rect x="24" y="28" width="80" height="20" rx="10" fill="#e0242f"/>
+  <rect x="24" y="28" width="80" height="20" rx="10" fill="#2e9e44"/>
   <rect x="24" y="54" width="62" height="20" rx="10" fill="#fadb14"/>
   <rect x="24" y="80" width="44" height="20" rx="10" fill="#2f6fe6"/>
 </svg>
