@@ -10,7 +10,7 @@ use dioxus::prelude::*;
 use dioxus_icons::lucide::X;
 use g3_cache::{update_cached, use_cached};
 use g3_ui::{
-    Button, ButtonExpand, ButtonFill, ButtonSize, Card, Grid, GridColumns, Item, List, ListLines,
+    Button, ButtonExpand, ButtonFill, ControlSize, Card, Grid, GridColumns, Item, List, ListLines,
     ListVariant, LoadFailed, ReorderEvent, ReorderHandle, ReorderItem, ReorderList, Spinner, Stack,
     Text, TextTone, use_toast,
 };
@@ -223,7 +223,7 @@ fn SaveBar(
     rsx! {
         div { class: "sticky bottom-0 z-10 pt-1 pb-3",
             Button {
-                size: ButtonSize::Lg,
+                size: ControlSize::Lg,
                 expand: ButtonExpand::Block,
                 loading: saving(),
                 onclick: save,
