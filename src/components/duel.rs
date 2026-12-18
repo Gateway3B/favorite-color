@@ -3,7 +3,7 @@ use crate::{
     colors::{Poll, color_name, swatch},
     components::{
         ScopePicker,
-        shared::{ColorDot, LoadFailed, MembersOnly, RankNumber, error_message},
+        shared::{ColorDot, MembersOnly, RankNumber, error_message},
     },
     data_change::DataChange,
     db::{DuelPair, duel_board, next_duel, vote_duel},
@@ -15,7 +15,7 @@ use g3_cache::use_cached;
 use g3_route_transitions::animated_navigate;
 use g3_ui::{
     Badge, Button, ButtonExpand, ButtonFill, Card, Color, Grid, GridColumns, Item, List, ListLines,
-    ListVariant, Spinner, Stack, Text, TextTone, use_toast,
+    ListVariant, LoadFailed, Spinner, Stack, Text, TextTone, use_toast,
 };
 
 /// Two colors, pick one; every pick feeds an Elo rating per poll.

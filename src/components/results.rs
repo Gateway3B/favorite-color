@@ -61,7 +61,7 @@ fn Count(poll: ReadSignal<Poll>, group: ReadSignal<Option<String>>) -> Element {
                 action: rsx! {
                     Button {
                         fill: ButtonFill::Outline,
-                        onclick: move |_| animated_navigate(Route::Vote { poll: poll() }),
+                        to: Route::Vote { poll: poll() },
                         "Cast the first one"
                     }
                 },

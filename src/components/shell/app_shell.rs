@@ -150,6 +150,7 @@ enum NavTab {
     Results,
     Duel,
     Groups,
+    // Lights no other tab; Settings' own item follows its `to`.
     Settings,
 }
 
@@ -207,16 +208,16 @@ fn ShellNav(route: ReadSignal<Route>, compact: AdaptiveNavCompact) -> Element {
             }
             NavItem {
                 label: "Groups",
+                // Also current on a join link, which is not beneath /groups.
                 selected: lit() == NavTab::Groups,
                 icon: rsx! { Users { size: 24 } },
-                onclick: move |_| animated_navigate(Route::Groups {}),
+                to: Route::Groups {},
             }
             NavItem {
                 label: "Settings",
                 group: NavItemGroup::Secondary,
-                selected: lit() == NavTab::Settings,
                 icon: rsx! { SettingsIcon { size: 24 } },
-                onclick: move |_| animated_navigate(Route::Settings {}),
+                to: Route::Settings {},
             }
         }
     }

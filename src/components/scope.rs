@@ -2,7 +2,6 @@ use crate::{app::Route, db::my_groups};
 use dioxus::prelude::*;
 use dioxus_icons::lucide::Users;
 use g3_cache::use_cached;
-use g3_route_transitions::animated_navigate;
 use g3_ui::{Button, ButtonFill, Select, SelectOption, SelectWidth};
 
 /// Everyone, or one of your groups: whose votes a results screen counts.
@@ -32,7 +31,7 @@ pub fn ScopePicker(
             Button {
                 fill: ButtonFill::Clear,
                 start: rsx! { Users { size: 18 } },
-                onclick: move |_| animated_navigate(Route::Groups {}),
+                to: Route::Groups {},
                 "Start a group with friends"
             }
         };

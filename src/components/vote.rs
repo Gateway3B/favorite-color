@@ -1,7 +1,7 @@
 use crate::{
     app::Route,
     colors::{Poll, Swatch, color_name},
-    components::shared::{ColorDot, LoadFailed, RankNumber, error_message},
+    components::shared::{ColorDot, RankNumber, error_message},
     data_change::DataChange,
     db::{my_ballot, save_ballot, validate_ranking},
     state::AppState,
@@ -9,11 +9,10 @@ use crate::{
 use dioxus::prelude::*;
 use dioxus_icons::lucide::X;
 use g3_cache::{update_cached, use_cached};
-use g3_route_transitions::animated_navigate;
 use g3_ui::{
     Button, ButtonExpand, ButtonFill, ButtonSize, Card, Grid, GridColumns, Item, List, ListLines,
-    ListVariant, ReorderEvent, ReorderHandle, ReorderItem, ReorderList, Spinner, Stack, Text,
-    TextTone, use_toast,
+    ListVariant, LoadFailed, ReorderEvent, ReorderHandle, ReorderItem, ReorderList, Spinner, Stack,
+    Text, TextTone, use_toast,
 };
 
 /// The ranked ballot for one poll.
@@ -77,7 +76,7 @@ pub fn Vote(poll: ReadSignal<Poll>) -> Element {
                     end: rsx! {
                         Button {
                             fill: ButtonFill::Clear,
-                            onclick: move |_| animated_navigate(Route::Results { poll: poll(), group: None }),
+                            to: Route::Results { poll: poll(), group: None },
                             "See results"
                         }
                     },

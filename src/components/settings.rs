@@ -1,10 +1,7 @@
 use crate::{
     app::Route,
     auth::delete_account,
-    components::{
-        AppUpdates,
-        shared::{confirm_destructive, error_message},
-    },
+    components::{AppUpdates, shared::error_message},
     data_change::DataChange,
     db::{AppearanceMode, ColorScheme},
     state::AppState,
@@ -106,9 +103,7 @@ fn Account() -> Element {
     let alerts = use_alert();
 
     let erase_clicked = move |_| async move {
-        if !confirm_destructive(
-            alerts,
-            "Erase your votes?",
+        if !alerts.confirm_destructive("Erase your votes?",
             "Your ballots and head-to-head picks are removed from every poll. This cannot be undone.",
             "Erase votes",
         )

@@ -1,7 +1,7 @@
 use crate::{
     app::Route,
     colors::Poll,
-    components::shared::{LoadFailed, confirm_destructive, error_message, use_copy_link},
+    components::shared::{error_message, use_copy_link},
     data_change::DataChange,
     db::{
         GROUP_NAME_MAX, GroupSummary, create_group, group_by_code, join_group, leave_group,
@@ -15,8 +15,8 @@ use g3_cache::use_cached;
 use g3_route_transitions::animated_navigate;
 use g3_ui::{
     Button, ButtonExpand, ButtonFill, Card, Color, Content, EmptyState, Input, Item, ItemDetail,
-    List, ListLines, ListVariant, Spinner, Stack, SwipeAction, SwipeItem, Text, TextTone,
-    use_alert, use_toast,
+    List, ListLines, ListVariant, LoadFailed, Spinner, Stack, SwipeAction, SwipeItem, Text,
+    TextTone, use_alert, use_toast,
 };
 
 fn members_label(count: u32) -> String {
@@ -64,7 +64,10 @@ fn MyGroups() -> Element {
             "Your votes stay, but stop counting in {}'s results. You can rejoin with its link.",
             group.name
         );
-        if !confirm_destructive(alerts, "Leave the group?", &message, "Leave").await {
+        if !alerts
+            .confirm_destructive("Leave the group?", &message, "Leave")
+            .await
+        {
             return;
         }
         match leave_group(group.code.clone()).await {
@@ -269,7 +272,7 @@ pub fn Join(code: ReadSignal<String>) -> Element {
                         action: rsx! {
                             Button {
                                 fill: ButtonFill::Outline,
-                                onclick: move |_| animated_navigate(Route::Groups {}),
+                                to: Route::Groups {},
                                 "Back to groups"
                             }
                         },
@@ -288,7 +291,7 @@ pub fn Join(code: ReadSignal<String>) -> Element {
                     Text { tone: TextTone::Secondary, "You're already in this group." }
                     Button {
                         expand: ButtonExpand::Block,
-                        onclick: move |_| animated_navigate(results_of(&code())),
+                        to: results_of(&code()),
                         "See the group's results"
                     }
                 } else {
