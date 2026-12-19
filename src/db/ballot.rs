@@ -2,6 +2,8 @@
 
 use crate::colors::Poll;
 use crate::tally::RunoffResult;
+#[cfg(feature = "server")]
+use crate::telemetry::Traced;
 use dioxus::prelude::*;
 
 /// The most colors one ballot may rank. A ballot need not rank them all;
@@ -45,6 +47,7 @@ pub async fn my_ballot(poll: Poll) -> Result<Vec<String>> {
         .query("SELECT VALUE ranking FROM ballot WHERE owner = $user AND poll = $poll")
         .bind(("user", session_user.record_id()))
         .bind(("poll", poll.to_string()))
+        .traced("ballot.my_ballot")
         .await?
         .take::<Vec<Vec<String>>>(0)?;
     Ok(ranking.into_iter().next().unwrap_or_default())
@@ -65,6 +68,7 @@ pub async fn save_ballot(poll: Poll, ranking: Vec<String>) -> Result<()> {
     .bind(("user", session_user.record_id()))
     .bind(("poll", poll.to_string()))
     .bind(("ranking", ranking))
+    .traced("ballot.save_ballot")
     .await?
     .check()?;
 
@@ -95,6 +99,7 @@ pub async fn count_runoff(
         )
         .bind(("poll", poll.to_string()))
         .bind(("crew", crew))
+        .traced("ballot.count_runoff")
         .await?
         .take::<Vec<Vec<String>>>(0)?;
     // A color dropped from the catalog since a ballot was cast is skipped

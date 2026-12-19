@@ -2,6 +2,8 @@
 
 use crate::colors::Poll;
 use crate::tally::Standing;
+#[cfg(feature = "server")]
+use crate::telemetry::Traced;
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -55,6 +57,7 @@ pub async fn next_duel(poll: Poll) -> Result<DuelPair> {
     let judged = db
         .query("SELECT VALUE pair FROM duel WHERE owner = $user")
         .bind(("user", session_user.record_id()))
+        .traced("duel.next_duel")
         .await?
         .take::<Vec<String>>(0)?;
     let all = pairs(poll);
@@ -100,6 +103,7 @@ pub async fn vote_duel(winner: String, loser: String) -> Result<()> {
     .bind(("pair", crate::tally::pair_key(&winner, &loser)))
     .bind(("winner", winner))
     .bind(("loser", loser))
+    .traced("duel.vote_duel")
     .await?
     .check()?;
 
@@ -132,6 +136,7 @@ pub async fn duel_board(poll: Poll, group: Option<String>) -> Result<DuelBoard> 
              ORDER BY updated_at ASC",
         )
         .bind(("crew", crew))
+        .traced("duel.duel_board")
         .await?
         .take::<Vec<ResultRow>>(0)?;
     let results: Vec<(String, String)> = rows

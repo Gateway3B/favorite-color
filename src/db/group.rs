@@ -5,6 +5,8 @@
 //! with everyone and with each group you are in. Joining takes the group's
 //! code, which its invite link carries.
 
+#[cfg(feature = "server")]
+use crate::telemetry::Traced;
 use dioxus::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -112,6 +114,7 @@ async fn summary_by_code(db: &Db, user: RecordId, code: String) -> Result<Option
         ))
         .bind(("code", code))
         .bind(("user", user))
+        .traced("group.summary_by_code")
         .await?
         .take::<Option<SummaryRow>>(0)?;
     Ok(row.map(GroupSummary::from))
@@ -131,6 +134,7 @@ pub async fn scope(db: &Db, user: RecordId, code: Option<String>) -> Result<Opti
         )
         .bind(("user", user))
         .bind(("code", normalize_code(&code)))
+        .traced("group.scope")
         .await?
         .take::<Option<RecordId>>(0)?;
     match crew {
@@ -151,6 +155,7 @@ pub async fn my_groups() -> Result<Vec<GroupSummary>> {
              ORDER BY name"
         ))
         .bind(("user", session_user.record_id()))
+        .traced("group.my_groups")
         .await?
         .take::<Vec<SummaryRow>>(0)?;
     Ok(rows.into_iter().map(GroupSummary::from).collect())
@@ -180,6 +185,7 @@ pub async fn create_group(name: String) -> Result<GroupSummary> {
             .bind(("name", name.clone()))
             .bind(("code", code.clone()))
             .bind(("user", user.clone()))
+            .traced("group.create_group")
             .await?
             .check();
         if created.is_ok() {
@@ -210,6 +216,7 @@ pub async fn join_group(code: String) -> Result<GroupSummary> {
         )
         .bind(("code", code.clone()))
         .bind(("user", user.clone()))
+        .traced("group.join_group")
         .await?
         .take::<Option<bool>>(2)?;
     if joined != Some(true) {
@@ -230,6 +237,7 @@ pub async fn leave_group(code: String) -> Result<()> {
     db.query("DELETE membership WHERE owner = $user AND crew.code = $code")
         .bind(("user", session_user.record_id()))
         .bind(("code", normalize_code(&code)))
+        .traced("group.leave_group")
         .await?
         .check()?;
     crate::live::announce_vote();

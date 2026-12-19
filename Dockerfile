@@ -30,10 +30,16 @@ WORKDIR /app
 
 FROM chef AS planner
 COPY . .
+# The patched crates Cargo.toml points at (scripts/patch-crates.sh); target/
+# is not in the build context, so each stage that reads them makes them.
+RUN sh scripts/patch-crates.sh
 RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS builder
 COPY --from=planner /app/recipe.json recipe.json
+# The patched crates Cargo.toml points at, made in the planner: the cook
+# builds them, and target/ is not in the build context.
+COPY --from=planner /app/target/vendor-patched target/vendor-patched
 # Cook exactly what `dx bundle` builds, or it recompiles every dependency: the
 # client for wasm32 with `web` under `wasm-release`, and the server with
 # `server` under `server-release`. dx always names a target, so the server cook
