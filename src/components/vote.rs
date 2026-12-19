@@ -10,7 +10,7 @@ use dioxus::prelude::*;
 use dioxus_icons::lucide::X;
 use g3_cache::{update_cached, use_cached};
 use g3_ui::{
-    Button, ButtonExpand, ButtonFill, ControlSize, Card, Grid, GridColumns, Item, List, ListLines,
+    Button, ButtonExpand, ButtonFill, Card, ControlSize, Grid, GridColumns, Item, List, ListLines,
     ListVariant, LoadFailed, ReorderEvent, ReorderHandle, ReorderItem, ReorderList, Spinner, Stack,
     Text, TextTone, use_toast,
 };

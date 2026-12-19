@@ -38,8 +38,8 @@ mod native {
     use dioxus_icons::lucide::{Download, RefreshCw};
     use g3_native_plugins::{Updater, UpdaterState};
     use g3_ui::{
-        AlertButton, AlertOptions, Alerts, Button, ButtonFill, ControlSize, Card, Color, Item, List,
-        ListVariant, Space, Stack, Text, TextVariant, use_alert, use_toast,
+        AlertButton, AlertOptions, Alerts, Button, ButtonFill, Card, Color, ControlSize, Item,
+        List, ListVariant, Space, Stack, Text, TextVariant, use_alert, use_toast,
     };
 
     /// Whether `configure` turned the updater on: it only records a version
