@@ -73,11 +73,16 @@ fn main() {
         // the underlying error: `{error}` on an anyhow error prints only its
         // outermost context, which `init_db_connection` writes for each step.
         // The driver's own text stays out of the log (see telemetry.rs).
-        let db = Arc::new(
-            init_db_connection()
-                .await
-                .unwrap_or_else(|error| panic!("Failed to connect to SurrealDB: {error}")),
-        );
+        // A pool of connections, sized by SURREALDB_POOL_MIN / SURREALDB_POOL_MAX
+        // (default: one). Each request leases the least busy one (`lease_db`
+        // below); another opens in the background when every one is busy.
+        let pool_config = g3_auth::DbPoolConfig::from_env()
+            .unwrap_or_else(|error| panic!("Invalid database pool settings: {error}"));
+        let pool = g3_auth::DbPool::connect(pool_config, init_db_connection)
+            .await
+            .unwrap_or_else(|error| panic!("Failed to connect to SurrealDB: {error}"));
+        // The connection that is never closed, for work outside a request.
+        let db = pool.primary();
 
         // Debug builds keep the running database in step with
         // `database/schema` on every boot. Release builds do only when
@@ -102,7 +107,7 @@ fn main() {
         // already-active devices instead of trusting the sliding user cache.
         let auth_config = AuthConfig::<String>::default().set_cache(false);
         let session_store = SessionStore::new(
-            Some(SurrealSessionPool::new(Arc::clone(&db))),
+            Some(SurrealSessionPool::new(pool.clone())),
             session_config,
         )
         .await
@@ -118,12 +123,12 @@ fn main() {
         // Layer order is bottom-up: a request passes through the CDN guard,
         // SessionLayer, AuthSessionLayer, then the auth guard, then reaches a
         // route. Each layer here depends on the one listed below it having
-        // already run. The database reaches `StateExtractor` through the
-        // `Extension`.
+        // already run. The database reaches `StateExtractor` through
+        // `lease_db`, which leases a pooled connection per request.
         let router = dioxus::server::router(App)
-            .layer(Extension(Arc::clone(&db)))
+            .layer(from_fn_with_state(pool.clone(), g3_auth::lease_db::<Client>))
             .layer(from_fn_with_state(auth_guard, require_session::<AppUser, Client>))
-            .layer(AuthSessionLayer::<AppUser, Client>::new(Some(Arc::clone(&db))).with_config(auth_config))
+            .layer(AuthSessionLayer::<AppUser, Client>::new(Some(pool.clone())).with_config(auth_config))
             .layer(SessionLayer::new(session_store))
             // Outside the session layer, so it sees (and drops) the cookie that
             // layer adds to a response marked `#[cache_shared(cdn = ..)]`, and
