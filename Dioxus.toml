@@ -1,5 +1,6 @@
 [application]
-name = "favorite-color"
+# The name under the icon on a phone. The crate keeps its own, in Cargo.toml.
+name = "Favorite Color"
 asset_dir = "assets"
 default_platform = "web"
 out_dir = "dist"
