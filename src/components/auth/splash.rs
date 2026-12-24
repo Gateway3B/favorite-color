@@ -1,9 +1,4 @@
-use crate::{
-    app::Route,
-    auth::{is_signed_in, sign_in_guest},
-    colors::Poll,
-    state::AppState,
-};
+use crate::{app::Route, auth::sign_in_guest, colors::Poll, state::AppState};
 use dioxus::prelude::*;
 use dioxus_icons::lucide::ServerOff;
 use g3_route_transitions::animated_navigate;
@@ -13,7 +8,7 @@ use g3_ui::{Button, Color, Content, EmptyState, Spinner};
 /// first visit. Asks the server rather than trusting `AppState`, which a
 /// stale cookie can leave looking signed in for a moment.
 pub async fn ensure_session(mut app_state: AppState) -> Result<()> {
-    if !is_signed_in().await? {
+    if !app_state.check_session().await? {
         let user = sign_in_guest().await?;
         app_state.apply_user(user);
     }
